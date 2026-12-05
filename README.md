@@ -18,10 +18,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 1. Open your project's SQL Editor and run [the foundation migration](supabase/migrations/20261205000000_foundation.sql) once. It creates the tables, row-level policies, photo bucket, and three starter recipes.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` using your Supabase project settings. Restart the dev server. The app uses the publishable key for requests.
-3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. If email confirmation is enabled, set the link in the **Confirm signup** email template to:
-   ```html
-   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email">Confirm your email</a>
-   ```
+3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. The default **Confirm sign up** template works with this app. Open the confirmation link in the same browser you used to sign up. With Supabase's built-in sender, use an email that belongs to the project team. Configure custom SMTP before allowing public email sign-ups.
 4. Create your account in the app. Copy its user ID from **Authentication → Users**, then grant owner access in SQL Editor:
    ```sql
    insert into public.app_owners (user_id)

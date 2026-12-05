@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { checkIn, updatePet } from './actions';
 import PetViewer from '../components/PetViewer';
 import { filters, labels, recipeQuery } from '../lib/catalog';
@@ -89,6 +90,13 @@ async function signedPhotos(client, paths) {
 
 export default async function Home({ searchParams }) {
   const params = await searchParams;
+  // Supabase's default confirmation email returns the PKCE code to Site URL.
+  if (typeof params.code === 'string' && params.code) {
+    redirect('/auth/callback?' + new URLSearchParams({ code: params.code }));
+  }
+  if (typeof params.error === 'string') {
+    redirect('/account?notice=' + encodeURIComponent('The confirmation link is invalid or expired.'));
+  }
   const ready = configured();
   const client = ready ? await database() : null;
   const { data: { user } } = client ? await client.auth.getUser() : { data: {} };

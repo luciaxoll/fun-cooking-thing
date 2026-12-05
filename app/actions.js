@@ -28,7 +28,7 @@ export async function authenticate(form) {
     const { data, error } = await client.auth.signUp({ email, password });
     if (error) notice('/account', 'Could not create your account. Check the email address and use at least eight characters for your password.');
     if (data.session) redirect('/');
-    notice('/account', 'Check your email for a confirmation link.');
+    notice('/account', 'Check your email for a confirmation link. Open it in this browser.');
   }
 
   const { error } = await client.auth.signInWithPassword({ email, password });
