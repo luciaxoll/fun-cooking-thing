@@ -58,3 +58,9 @@ The app uses Next.js App Router and React Three Fiber. Supabase Auth manages ema
 This foundation uses manually curated recipes and honor-based photo check-ins. The earlier local-storage prototype is available in [PR #1](https://github.com/luciaxoll/fun-cooking-thing/pull/1). Prototype progress starts fresh in the Supabase app.
 
 Run `npm run build` to check the production build. On a configured Supabase project, use two accounts to verify that journals and photos are private, and confirm the owner can publish a draft. Test a duplicate check-in and swap the pet appearance after earning a decoration.
+
+### Fridge and weekly recommendations
+
+Run [the fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) after the foundation migration and before deploying the updated app. In **Owner dashboard**, assign a Monday date to each published recipe you want to recommend for that week. The recommendations change on Monday at midnight UTC.
+
+The fridge includes prior cooking journal entries. A custom dish uses the same daily check-in as a catalog recipe. Catalog recipes continue to grant their existing first-time rewards.
