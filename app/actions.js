@@ -1,5 +1,6 @@
 'use server';
 
+import { customDishWarning, pendingPhotos } from '../lib/fridge.mjs';
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { filters, lines } from '../lib/catalog';
@@ -82,10 +83,16 @@ export async function checkIn(form) {
 
 export async function saveCustomDish(form) {
   const { client, user } = await session();
-  const returnPath = '/?tab=cook';
+  const original = field(form, 'existingPhoto');
+  const returnPath = original ? '/?tab=fridge' : '/?tab=cook';
   const title = field(form, 'title');
   if (!title || title.length > 120) notice(returnPath, 'Enter a dish name up to 120 characters.');
-  const photo = await photoPath(client, user, form, 'dishes', returnPath);
+  const warning = await customDishWarning(client, user.id);
+  if (warning) notice(returnPath, warning);
+  if (original && !(await pendingPhotos(client, user.id))?.includes(original)) {
+    notice(returnPath, 'This photo is no longer available for recovery. Refresh the fridge.');
+  }
+  const photo = original || await photoPath(client, user, form, 'dishes', returnPath);
   const { data, error } = await client.rpc('record_custom_dish', {
     title,
     photo,
@@ -93,9 +100,10 @@ export async function saveCustomDish(form) {
     dish_ingredients: lines(field(form, 'ingredients').slice(0, 5000)),
     dish_steps: lines(field(form, 'steps').slice(0, 5000))
   });
-  if (error) notice(returnPath, 'Could not confirm the save. Check your fridge before retrying.');
+  if (error?.code === 'PGRST202') notice(returnPath, 'The custom dish function is unavailable. The photo uploaded, but the dish was not recorded.');
+  if (error || !['saved', 'already_checked_in'].includes(data)) notice(returnPath, 'Could not confirm the save. Check your fridge before retrying.');
   if (data === 'already_checked_in') {
-    await client.storage.from('player-photos').remove([photo]);
+    if (!original) await client.storage.from('player-photos').remove([photo]);
     notice(returnPath, 'You already logged a dish today.');
   }
   notice('/?tab=fridge', 'Your dish is saved to the fridge.');
