@@ -1,3 +1,5 @@
+import './FridgeDoor.css';
+
 export default function FridgeDoor({ children }) {
   return <section className="icebox" id="journal" aria-labelledby="journal-heading">
     <div className="freezer">
@@ -6,7 +8,7 @@ export default function FridgeDoor({ children }) {
     </div>
     <div className="fridge-door">
       <span className="chrome-handle" aria-hidden="true" />
-      <svg aria-hidden="true" className="cherry-magnet" viewBox="0 0 90 85">
+      <svg aria-hidden="true" className="cherry-magnet" width="63" height="60" viewBox="0 0 90 85">
         <path fill="none" stroke="#375f47" strokeWidth="5" strokeLinecap="round" d="M21 60Q50 39 48 12Q51 32 68 49"/>
         <path fill="#52825a" d="M49 14Q22 -6 9 23Q34 32 49 14"/>
         <path fill="none" stroke="#95ba78" strokeWidth="2" d="M18 21L44 14"/>

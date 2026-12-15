@@ -4,13 +4,13 @@ import { redirect } from 'next/navigation';
 import { checkIn, saveCustomDish, updatePet } from './actions';
 import FridgeDoor from '../components/FridgeDoor';
 import MagnetBoard from '../components/MagnetBoard';
+import Cottage from '../components/Cottage';
 import PetViewer from '../components/PetViewer';
 import { filters, labels, recipeQuery } from '../lib/catalog';
 import { configured, database } from '../lib/supabase';
 
 const publicRecipeQuery = recipeQuery.replace('source_notes,', '');
 const pageSize = 12;
-const decorationIcons = { 'Windowsill plant': '🪴', 'Teddy bear': '🧸', 'Picnic basket': '🧺' };
 
 function Recipe({ recipe, signedIn }) {
   const tags = [...recipe.meals, ...recipe.cuisines.map(cuisine => cuisine === 'Other' ? recipe.other_cuisine || 'Other' : cuisine), ...recipe.goals];
@@ -28,7 +28,6 @@ function Recipe({ recipe, signedIn }) {
       <p className="muted">{nutrition.join(' · ')}</p>
       <h4>Ingredients</h4><ul>{recipe.ingredients.map((line, index) => <li key={index}>{line}</li>)}</ul>
       <h4>Steps</h4><ol>{recipe.steps.map((line, index) => <li key={index}>{line}</li>)}</ol>
-      <p>First-time reward <strong>{recipe.reward}</strong></p>
       {recipe.source_url ? <a href={recipe.source_url} rel="noreferrer">Recipe source{recipe.source_credit && ' · ' + recipe.source_credit}</a> : recipe.source_credit && <p>{recipe.source_credit}</p>}
       {signedIn ? <form action={checkIn} className="stack check-in">
         <input type="hidden" name="recipe" value={recipe.id} />
@@ -53,36 +52,26 @@ function FilterForm({ selected }) {
   </form>;
 }
 
-function PetRoom({ pet, assets, portrait, rewards }) {
-  const asset = assets.find(candidate => candidate.id === pet?.asset_id);
-  return <section className="card pet-room" aria-labelledby="room-heading">
-    <h2 id="room-heading">{pet ? pet.name + '’s room' : 'Meet Mochi'}</h2>
-    <div className="room-scene">
-      <PetViewer asset={asset} portrait={portrait} expanded={pet?.room_level === 2} />
-      {rewards.length > 0 && <div className="decorations" aria-hidden="true">
-        {rewards.slice(0, 5).map(reward => <span key={reward.recipe_id} title={reward.label}>{decorationIcons[reward.label] ?? '🎁'}</span>)}
-      </div>}
-    </div>
-    <p className="muted">{pet?.room_level === 2 ? 'Expanded room' : rewards.length + ' / 3 recipes to expand the room'}</p>
-    {rewards.length > 0 && <ul className="tags">{rewards.map(reward => <li key={reward.recipe_id}>{reward.label}</li>)}</ul>}
-    {pet && <details>
-      <summary>Customize pet</summary>
-      <form action={updatePet} className="stack">
-        <input type="hidden" name="change" value="appearance" />
-        <label>3D appearance <select name="appearance" defaultValue={pet.asset_id}>
-          {assets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <button>Save appearance</button>
-      </form>
-      <form action={updatePet} className="stack">
-        <input type="hidden" name="change" value="portrait" />
-        {portrait && <img className="portrait" src={portrait} alt="Your pet portrait" />}
-        <label>Custom portrait <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-        <button>Save portrait</button>
-      </form>
-      {portrait && <form action={updatePet}><button className="secondary" name="change" value="reset">Remove portrait</button></form>}
-    </details>}
-  </section>;
+function PetSettings({ pet, assets, portrait }) {
+  const asset = assets.find(candidate => candidate.id === pet.asset_id);
+  return <details className="pet-settings">
+    <summary>Customize pet</summary>
+    <PetViewer asset={asset} portrait={portrait} expanded={pet.room_level === 2} />
+    <form action={updatePet} className="stack">
+      <input type="hidden" name="change" value="appearance" />
+      <label>3D appearance <select name="appearance" defaultValue={pet.asset_id}>
+        {assets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>
+      <button>Save appearance</button>
+    </form>
+    <form action={updatePet} className="stack">
+      <input type="hidden" name="change" value="portrait" />
+      {portrait && <img className="portrait" src={portrait} alt="Your pet portrait" />}
+      <label>Custom portrait <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+      <button>Save portrait</button>
+    </form>
+    {portrait && <form action={updatePet}><button className="secondary" name="change" value="reset">Remove portrait</button></form>}
+  </details>;
 }
 
 async function signedPhotos(client, paths) {
@@ -108,14 +97,15 @@ export default async function Home({ searchParams }) {
   const journal = Math.max(1, Math.min(10000, parseInt(params.journal, 10) || 1));
   const skip = (journal - 1) * pageSize;
   const empty = { data: null };
-  const [profile, pet, assets, entries, rewards, owner] = user ? await Promise.all([
+  const [profile, pet, assets, entries, progress, owner, shop] = user ? await Promise.all([
     client.from('profiles').select('goal').eq('user_id', user.id).single(),
     client.from('pets').select('name,asset_id,room_level,portrait_path').eq('user_id', user.id).single(),
     client.from('pet_assets').select('id,name,model_url,idle_clip').order('name'),
     tab === 'fridge' ? loadFridge(client, user.id, skip, pageSize) : empty,
-    client.from('reward_grants').select('recipe_id,label').eq('user_id', user.id).order('label'),
-    client.rpc('is_owner')
-  ]) : [empty, empty, empty, empty, empty, empty];
+    tab === 'pet' ? client.rpc('recipe_progress') : empty,
+    client.rpc('is_owner'),
+    tab === 'pet' || tab === 'shop' ? client.rpc('pet_shop') : empty
+  ]) : [empty, empty, empty, empty, empty, empty, empty];
   const selected = Object.fromEntries(Object.entries(filters).map(([kind, options]) => {
     const value = params[kind] ?? (kind === 'goals' ? profile.data?.goal : '');
     return [kind, options.includes(value) ? value : ''];
@@ -151,17 +141,20 @@ export default async function Home({ searchParams }) {
       </nav>
     </header>
     <main className="tab-content">
-      {tab === 'pet' && !user && <section className="intro">
-        <h1>Cook a dish.<br />Grow a little home.</h1>
-        <p>Try a recipe, log what you made, and earn something for your pet.</p>
-      </section>}
       {typeof params.notice === 'string' && <p className="notice" role="status">{params.notice}</p>}
       {!ready && <p className="notice">Connect Supabase using the README instructions to enable accounts, recipes, and check-ins.</p>}
-      {user && tab !== 'fridge' && [profile, pet, assets, rewards].some(result => result.error) && <p className="notice" role="alert">Some player data could not be loaded. Refresh to retry.</p>}
-      {tab === 'pet' && <PetRoom pet={pet.data} assets={assets.data ?? []} portrait={photos.get(portraitPath)} rewards={rewards.data ?? []} />}
+      {user && tab !== 'fridge' && [profile, pet, assets, progress].some(result => result.error) && <p className="notice" role="alert">Some player data could not be loaded. Refresh to retry.</p>}
+      {(tab === 'pet' || tab === 'shop') && <Cottage
+        key={JSON.stringify([user?.id, tab, shop.data?.owned, params.notice])}
+        signedIn={Boolean(user)} shopping={tab === 'shop'} shop={shop.data}
+        pet={pet.data} asset={assets.data?.find(asset => asset.id === pet.data?.asset_id)}
+        portrait={photos.get(portraitPath)} recipeCount={progress.data}>
+        {pet.data && <PetSettings pet={pet.data} assets={assets.data ?? []} portrait={photos.get(portraitPath)} />}
+      </Cottage>}
       {tab === 'cook' && <div className="workspace">
         <section className="card">
           <h2>Upload your own dish</h2>
+          <p className="muted">Earn 5 points for a custom dish or recipe check-in. One dish per day.</p>
           {user ? <form action={saveCustomDish} className="stack">
             <label>Dish name <input name="title" required maxLength={120} /></label>
             <label>Ingredients, one per line <textarea name="ingredients" maxLength={5000} /></label>
@@ -221,7 +214,6 @@ export default async function Home({ searchParams }) {
           </ul>
         </section>}
       </>}
-      {tab === 'shop' && <section className="card"><h2>Shop</h2><p>Pet accessories and room decor are coming soon.</p></section>}
     </main>
     <nav className="bottom-tabs" aria-label="Little Kitchen tabs">
       {tabs.map(([id, icon, label]) => <Link key={id} href={id === 'pet' ? '/' : '/?tab=' + id} aria-current={tab === id ? 'page' : undefined}>

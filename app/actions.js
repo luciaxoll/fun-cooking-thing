@@ -1,7 +1,9 @@
 'use server';
 
 import { customDishWarning, pendingPhotos } from '../lib/fridge.mjs';
+import { furniture } from '../lib/furniture.mjs';
 import { randomUUID } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { filters, lines } from '../lib/catalog';
 import { database } from '../lib/supabase';
@@ -77,8 +79,10 @@ export async function checkIn(form) {
     await client.storage.from('player-photos').remove([photo]);
     notice(returnPath, data === 'already_checked_in' ? 'You already checked in today.' : 'This recipe is no longer available.');
   }
-  const messages = { expanded: 'Your dish is saved and your pet room expanded!', reward: 'Your dish is saved and a decoration unlocked!', saved: 'Your dish is saved.' };
-  notice('/?tab=fridge', messages[data] ?? 'Check-in saved.');
+  const messages = { expanded: 'Your dish is saved and your pet room expanded!', saved: 'Your dish is saved.' };
+  if (!Object.hasOwn(messages, data)) notice(returnPath, 'Check your fridge to confirm this dish.');
+  revalidatePath('/');
+  notice('/?tab=fridge', messages[data] + ' +5 points!');
 }
 
 export async function saveCustomDish(form) {
@@ -106,7 +110,24 @@ export async function saveCustomDish(form) {
     if (!original) await client.storage.from('player-photos').remove([photo]);
     notice(returnPath, 'You already logged a dish today.');
   }
-  notice('/?tab=fridge', 'Your dish is saved to the fridge.');
+  revalidatePath('/');
+  notice('/?tab=fridge', 'Your dish is saved to the fridge. +5 points!');
+}
+
+export async function furnishPet(form) {
+  const { client } = await session();
+  const item = furniture.find(entry => entry.id === field(form, 'piece'));
+  const operation = field(form, 'operation');
+  if (!item || !['buy', 'place', 'store'].includes(operation)) notice('/?tab=shop', 'Choose a furniture item.');
+  const { data, error } = await client.rpc('furnish_pet', { piece: item.id, operation });
+  if (error) notice('/?tab=shop', 'Could not confirm that change. Check your collection before trying again.');
+  revalidatePath('/');
+  if (data === 'insufficient') notice('/?tab=shop', 'You need more points for that item.');
+  if (data === 'owned') notice('/?tab=shop', 'You already own that item.');
+  if (data === 'unowned') notice('/?tab=shop', 'Buy this item before placing it.');
+  if (data === 'store') notice('/', item.name + ' put away. Find it under My furniture.');
+  if (data === 'place' || data === 'bought') notice('/', item.name + ' placed in your room!');
+  notice('/?tab=shop', 'Could not update your room. Refresh to try again.');
 }
 
 export async function updatePreferences(form) {
@@ -160,14 +181,13 @@ export async function saveRecipe(form) {
   const title = field(form, 'title');
   const ingredients = lines(form.get('ingredients'));
   const steps = lines(form.get('steps'));
-  const reward = field(form, 'reward');
-  if (!title || !ingredients.length || !steps.length || !reward) notice('/owner', 'Add a title, ingredients, steps, and reward.');
+  if (!title || !ingredients.length || !steps.length) notice('/owner', 'Add a title, ingredients and steps.');
   const tags = Object.fromEntries(Object.entries(filters).map(([key, options]) => [
     key, options.filter(option => form.getAll(key).includes(option))
   ]));
   const number = key => field(form, key) ? Number(field(form, key)) : null;
   const recipe = {
-    title, ingredients, steps, reward, ...tags,
+    title, ingredients, steps, ...tags,
     summary: field(form, 'summary'),
     servings: number('servings'), calories: number('calories'), protein: number('protein'),
     other_cuisine: tags.cuisines.includes('Other') ? field(form, 'other_cuisine') : '',
