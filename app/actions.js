@@ -1,12 +1,13 @@
 'use server';
 
+import { customDishWarning, pendingPhotos } from '../lib/fridge.mjs';
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { filters, lines } from '../lib/catalog';
 import { database } from '../lib/supabase';
 
 function notice(path, message) {
-  redirect(path + '?notice=' + encodeURIComponent(message));
+  redirect(path + (path.includes('?') ? '&notice=' : '?notice=') + encodeURIComponent(message));
 }
 
 function field(form, name) {
@@ -45,38 +46,67 @@ export async function signOut() {
 
 const photoTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
-async function photoPath(client, user, form, kind) {
+async function photoPath(client, user, form, kind, returnPath = '/') {
   const file = form.get('photo');
   const extension = photoTypes[file?.type];
-  if (!extension || !file.size || file.size > 5 * 1024 * 1024) notice('/', 'Choose a JPEG, PNG, or WebP photo under 5 MB.');
+  if (!extension || !file.size || file.size > 5 * 1024 * 1024) notice(returnPath, 'Choose a JPEG, PNG, or WebP photo under 5 MB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const matches = {
     jpg: bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
     png: [137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value),
     webp: Buffer.from(bytes.slice(0, 4)).toString() === 'RIFF' && Buffer.from(bytes.slice(8, 12)).toString() === 'WEBP'
   };
-  if (!matches[extension]) notice('/', 'The photo does not match its file type.');
+  if (!matches[extension]) notice(returnPath, 'The photo does not match its file type.');
   const path = user.id + '/' + kind + '/' + randomUUID() + '.' + extension;
   const { error } = await client.storage.from('player-photos').upload(path, bytes, { contentType: file.type });
-  if (error) notice('/', 'The photo could not be saved. Try again.');
+  if (error) notice(returnPath, 'The photo could not be saved. Try again.');
   return path;
 }
 
 export async function checkIn(form) {
   const { client, user } = await session();
+  const returnPath = '/?tab=cook';
   const recipe = field(form, 'recipe');
-  if (!/^[0-9a-f-]{36}$/i.test(recipe)) notice('/', 'Choose a recipe first.');
-  const photo = await photoPath(client, user, form, 'dishes');
+  if (!/^[0-9a-f-]{36}$/i.test(recipe)) notice(returnPath, 'Choose a recipe first.');
+  const photo = await photoPath(client, user, form, 'dishes', returnPath);
   const { data, error } = await client.rpc('record_check_in', {
     target_recipe: recipe, photo, note: field(form, 'note').slice(0, 500)
   });
-  if (error) notice('/', 'Could not confirm the check-in. Check your journal before retrying.');
+  if (error) notice(returnPath, 'Could not confirm the check-in. Check your journal before retrying.');
   if (data === 'already_checked_in' || data === 'recipe_unavailable') {
     await client.storage.from('player-photos').remove([photo]);
-    notice('/', data === 'already_checked_in' ? 'You already checked in today.' : 'This recipe is no longer available.');
+    notice(returnPath, data === 'already_checked_in' ? 'You already checked in today.' : 'This recipe is no longer available.');
   }
   const messages = { expanded: 'Your dish is saved and your pet room expanded!', reward: 'Your dish is saved and a decoration unlocked!', saved: 'Your dish is saved.' };
-  notice('/', messages[data] ?? 'Check-in saved.');
+  notice('/?tab=fridge', messages[data] ?? 'Check-in saved.');
+}
+
+export async function saveCustomDish(form) {
+  const { client, user } = await session();
+  const original = field(form, 'existingPhoto');
+  const returnPath = original ? '/?tab=fridge' : '/?tab=cook';
+  const title = field(form, 'title');
+  if (!title || title.length > 120) notice(returnPath, 'Enter a dish name up to 120 characters.');
+  const warning = await customDishWarning(client, user.id);
+  if (warning) notice(returnPath, warning);
+  if (original && !(await pendingPhotos(client, user.id))?.includes(original)) {
+    notice(returnPath, 'This photo is no longer available for recovery. Refresh the fridge.');
+  }
+  const photo = original || await photoPath(client, user, form, 'dishes', returnPath);
+  const { data, error } = await client.rpc('record_custom_dish', {
+    title,
+    photo,
+    note: field(form, 'note').slice(0, 500),
+    dish_ingredients: lines(field(form, 'ingredients').slice(0, 5000)),
+    dish_steps: lines(field(form, 'steps').slice(0, 5000))
+  });
+  if (error?.code === 'PGRST202') notice(returnPath, 'The custom dish function is unavailable. The photo uploaded, but the dish was not recorded.');
+  if (error || !['saved', 'already_checked_in'].includes(data)) notice(returnPath, 'Could not confirm the save. Check your fridge before retrying.');
+  if (data === 'already_checked_in') {
+    if (!original) await client.storage.from('player-photos').remove([photo]);
+    notice(returnPath, 'You already logged a dish today.');
+  }
+  notice('/?tab=fridge', 'Your dish is saved to the fridge.');
 }
 
 export async function updatePreferences(form) {
@@ -143,6 +173,7 @@ export async function saveRecipe(form) {
     other_cuisine: tags.cuisines.includes('Other') ? field(form, 'other_cuisine') : '',
     source_url: httpsUrl(field(form, 'source_url')),
     source_credit: field(form, 'source_credit'), source_notes: field(form, 'source_notes'),
+    recommended_week: field(form, 'recommended_week') || null,
     published: form.get('mode') === 'publish'
   };
   const query = client.from('recipes');

@@ -17,6 +17,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Set up Supabase
 
 1. Open your project's SQL Editor and run [the foundation migration](supabase/migrations/20261205000000_foundation.sql) once. It creates the tables, row-level policies, photo bucket, and three starter recipes.
+   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Skip migrations already applied.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` using your Supabase project settings. Restart the dev server. The app uses the publishable key for requests.
 3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. The default **Confirm sign up** template works with this app. Open the confirmation link in the same browser you used to sign up. With Supabase's built-in sender, use an email that belongs to the project team. Configure custom SMTP before allowing public email sign-ups.
 4. Create your account in the app. Copy its user ID from **Authentication → Users**, then grant owner access in SQL Editor:
@@ -58,3 +59,9 @@ The app uses Next.js App Router and React Three Fiber. Supabase Auth manages ema
 This foundation uses manually curated recipes and honor-based photo check-ins. The earlier local-storage prototype is available in [PR #1](https://github.com/luciaxoll/fun-cooking-thing/pull/1). Prototype progress starts fresh in the Supabase app.
 
 Run `npm run build` to check the production build. On a configured Supabase project, use two accounts to verify that journals and photos are private, and confirm the owner can publish a draft. Test a duplicate check-in and swap the pet appearance after earning a decoration.
+
+### Fridge and weekly recommendations
+
+Run [the fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) after the foundation migration and before deploying the updated app. In **Owner dashboard**, assign a Monday date to each published recipe you want to recommend for that week. The recommendations change on Monday at midnight UTC.
+
+The fridge includes prior cooking journal entries. A custom dish uses the same daily check-in as a catalog recipe. Catalog recipes continue to grant their existing first-time rewards.

@@ -8,6 +8,7 @@ function RecipeEditor({ recipe }) {
   return <form action={saveRecipe} className="stack">
     {recipe && <input type="hidden" name="id" value={recipe.id} />}
     <label>Title <input name="title" required maxLength={120} defaultValue={recipe?.title} /></label>
+    <label>Recommend for week starting Monday (UTC) <input type="date" name="recommended_week" defaultValue={recipe?.recommended_week ?? ''} /></label>
     <label>Description <textarea name="summary" defaultValue={recipe?.summary} /></label>
     <label>Ingredients, one per line <textarea name="ingredients" required defaultValue={recipe?.ingredients.join('\n')} /></label>
     <label>Steps, one per line <textarea name="steps" required defaultValue={recipe?.steps.join('\n')} /></label>
