@@ -62,7 +62,7 @@ class RenderingBoundary extends Component {
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export default function PetViewer({ asset, portrait, expanded }) {
+export default function PetViewer({ asset, portrait, expanded, embedded = false }) {
   const [motion, setMotion] = useState(false);
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -84,6 +84,6 @@ export default function PetViewer({ asset, portrait, expanded }) {
         </Canvas>
       </RenderingBoundary>
     </div>
-    <div className="row related"><small>Drag to rotate your pet.</small><button className="secondary" type="button" aria-pressed={!motion} onClick={() => setMotion(value => !value)}>{motion ? 'Pause bounce' : 'Play bounce'}</button></div>
+    {!embedded && <div className="row related"><small>Drag to rotate your pet.</small><button className="secondary" type="button" aria-pressed={!motion} onClick={() => setMotion(value => !value)}>{motion ? 'Pause bounce' : 'Play bounce'}</button></div>}
   </>;
 }

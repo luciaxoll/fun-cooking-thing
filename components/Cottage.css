@@ -1,0 +1,118 @@
+.cottage {
+  --walnut: #654123;
+  --linen: #fff8e3;
+  --leaf: #45643f;
+  color: #493520;
+  line-height: 1.45;
+}
+.cottage h1 { color: var(--walnut); font: bold clamp(1.5rem, 3vw, 2.2rem)/1.1 Georgia,serif; letter-spacing: -.035em; margin: 0; }
+.cottage :is(button,a):focus-visible { outline: 3px solid #14593f; outline-offset: 3px; }
+.room-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(258px,26%); gap: 20px; align-items: center; }
+.room-frame {
+  border: 3px solid #88512c; padding: 6px; border-radius: 34px;
+  background: linear-gradient(#ebbb70,#c38244); box-shadow: inset 0 2px #fff4c2,0 4px #704425,0 12px 24px #71412226;
+}
+.cottage-scene {
+  position: relative; isolation: isolate; aspect-ratio: 3 / 2; overflow: hidden;
+  border-radius: 25px; background: #f8d59f url('/cottage/room.webp') center / cover;
+  box-shadow: inset 0 0 0 2px #733b1b8c,inset 0 3px 9px #733b1b52;
+}
+.larger .room-frame .cottage-scene { aspect-ratio: 1.38; }
+.cottage-sprite { display: block; width: 100%; aspect-ratio: 1; background: url('/cottage/pieces.webp') no-repeat; background-size: 300% 300%; pointer-events: none; }
+.furnishing,.room-reader,.room-model {
+  position: absolute; display: block; padding: 0; margin: 0; background: transparent;
+  border: 0; transform: translate(-50%,-50%); filter: drop-shadow(0 3px 1px #6337164a);
+}
+.room-reader,.room-model { left: 49%; top: 60%; width: 22%; z-index: 73; }
+.room-reader::before,.room-model::before {
+  position: absolute; content: ''; bottom: 0; left: 11%; width: 78%; height: 13%;
+  background: #68431d45; border-radius: 50%; filter: blur(3px); z-index: -1;
+}
+.room-model { width: 26%; aspect-ratio: 1; }
+.room-model .stage { background: none; height: 100%; }
+.room-reader:hover,.furnishing:hover { filter: drop-shadow(0 0 4px #fff4a2) drop-shadow(0 4px 2px #63371666); }
+.piece-rug { clip-path: ellipse(50% 23%); }
+.piece-lamp { filter: drop-shadow(0 -6px 12px #ffe382); }
+.room-speech {
+  position: absolute; bottom: 58%; left: 49%; transform: translateX(-50%); z-index: 99;
+  background: var(--linen); border: 2px solid #985929; border-radius: 20px; font-weight: 650;
+  font-size: clamp(.8rem,1.6vw,1rem); padding: 7px 13px; box-shadow: 0 3px #64351032; text-align: center;
+}
+.room-speech::after { content: ''; position: absolute; left: 48%; bottom: -7px; width: 10px; height: 10px; background: var(--linen); transform: rotate(45deg); border: solid #985929; border-width: 0 2px 2px 0; }
+.sun-dust { position: absolute; inset: 0; pointer-events: none; }
+.sun-dust i { position: absolute; left: 20%; top: 62%; height: 5px; width: 5px; background: #fff; border-radius: 50%; box-shadow: 0 0 7px 3px #fff7b5; opacity: 0; }
+.sun-dust i:nth-child(2) { left: 33%; top: 45%; animation-delay: -3s; }
+.sun-dust i:nth-child(3) { left: 60%; top: 54%; animation-delay: -1s; }
+.sun-dust i:nth-child(4) { left: 73%; top: 66%; animation-delay: -4s; }
+.sun-dust i:nth-child(5) { left: 38%; top: 76%; animation-delay: -2s; }
+@media (prefers-reduced-motion: no-preference) {
+  .sun-dust i { animation: mote 5s ease-in-out infinite; }
+  @keyframes mote { 0% { opacity: 0; } 50% { opacity: .85; } 100% { opacity: 0; transform: translate(12px,-36px); } }
+}
+.room-journal,.market {
+  background: linear-gradient(130deg,#fffdf2,#fff4d9); border: 2px solid #dbb779; border-radius: 24px;
+  box-shadow: 0 4px #e4c598, inset 0 0 0 5px #fffaf0,0 8px 20px #734a2012; padding: 24px;
+}
+.room-name,.pet-wallet,.point-line,.market-tools,.market-heading,.market-filters { display: flex; align-items: center; gap: 8px; }
+.room-name img { width: 46px; height: 46px; object-fit: cover; border-radius: 50%; border: 2px solid #d5ae69; }
+.room-name h1 { font-size: clamp(1.5rem,2.25vw,1.85rem); overflow-wrap: anywhere; }
+.point-line,.market-tools,.market-heading { justify-content: space-between; flex-wrap: wrap; }
+.point-line { margin: 16px 0 10px; color: #725333; font-size: .9rem; }
+.pet-wallet { display: inline-flex; flex-shrink: 0; gap: 4px; padding: 3px 13px 3px 5px; border-radius: 60px; background: #ffedb7; border: 1px solid #e1b664; color: #6a411e; font-weight: 750; font-size: 1rem; }
+.pet-wallet .cottage-sprite { width: 32px; }
+.room-journal p,.market-help { color: #705337; font-size: .95rem; margin-bottom: 16px; }
+.wood-button,.cook-button {
+  text-align: center; display: block; width: 100%; padding: 9px 12px; margin-top: 10px;
+  border-radius: 13px; font-weight: 700; text-decoration: none; border: 1px solid #385132;
+  box-shadow: inset 0 2px #ffffff40,0 3px #30402b; background: var(--leaf); color: #fffceb;
+}
+.cook-button { background: #ffedbc; border-color: #c49656; color: var(--walnut); box-shadow: inset 0 2px #fff7d7,0 3px #bc8848; }
+.wood-button:hover,.cook-button:hover { filter: brightness(1.06); }
+.room-progress,.pet-settings { border-top: 1px dashed #cba972; margin: 19px 0 0; padding-top: 15px; }
+.room-progress progress { display: block; width: 100%; height: 11px; accent-color: #729955; margin: 6px 0 2px; }
+.pet-settings summary { color: var(--leaf); }
+.pet-settings .stage { margin-top: 12px; }
+.market { max-width: 920px; margin: auto; }
+.market-tools { margin: 18px 0 24px; }
+.market-filters button,.market-browse { background: transparent; border: 0; color: var(--leaf); border-radius: 20px; font-size: .92rem; font-weight: 650; }
+.market-filters [aria-pressed=true] { color: #fffbea; background: var(--leaf); }
+.goods { list-style: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px 14px; margin: 0; padding: 0; }
+.goods button {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  border: 1px solid #d8b57c; background: #fffdf5; border-radius: 16px; color: var(--walnut);
+  padding: 12px 6px; box-shadow: 0 3px #d7b47e;
+}
+.goods button:hover { background: #ffefc3; border-color: #916034; }
+.goods button > .cottage-sprite { width: min(100%,123px); filter: drop-shadow(0 4px 2px #77410026); }
+.goods strong { font: bold 1.06rem Georgia,serif; }
+.goods .pet-wallet { font-size: .92rem; padding: 0 9px 0 2px; }
+.goods .pet-wallet .cottage-sprite { width: 24px; }
+.goods small { font-size: .81rem; }
+.owned-piece { background: #e5edcb; color: #355134; padding: 4px 12px; border-radius: 20px; }
+.market-help { margin: 24px 0 0; text-align: center; }
+.cottage-dialog { width: min(500px,93vw); max-height: 90dvh; padding: 0; border: 3px solid #926139; border-radius: 26px; background: var(--linen); color: var(--walnut); }
+.cottage-dialog::backdrop { background: #291a0ec2; }
+body:has(.cottage-dialog[open]) { overflow: hidden; }
+.cottage-dialog .cottage-scene { border-radius: 20px 20px 0 0; }
+.cottage-close { position: absolute; top: 10px; right: 10px; border-radius: 50%; padding: 0; color: #573512; background: var(--linen); font-size: 1.6rem; width: 38px; height: 38px; z-index: 2; border: 1px solid #8c5e35; }
+.piece-details { text-align: center; padding: 19px 22px 24px; }
+.piece-details h2 { font-size: 1.6rem; margin-bottom: 6px; }
+@media(max-width:850px) {
+  .room-layout { display: block; max-width: 670px; margin: auto; }
+  .room-journal { margin-top: 17px; padding: 19px; }
+  .room-journal .wood-button,.room-journal .cook-button { display: inline-block; width: 49%; margin-top: 0; font-size: .93rem; padding-inline: 4px; }
+  .room-journal .cook-button { margin-left: 2%; }
+  .goods { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:590px) {
+  .goods { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 9px; }
+  .market { padding: 16px 12px; }
+  .market-tools { font-size: .9rem; gap: 13px; }
+  .market-filters button { padding-inline: 8px; }
+  .goods strong { font-size: .96rem; }
+  .room-frame { padding: 3px; border-radius: 22px; }
+  .room-frame .cottage-scene { border-radius: 17px; }
+  .point-line { margin: 9px 0; }
+  .room-journal p { margin-bottom: 10px; }
+  .room-progress { margin-top: 15px; padding-top: 10px; }
+}

@@ -27,7 +27,6 @@ function RecipeEditor({ recipe }) {
     <label>Source URL <input type="url" name="source_url" placeholder="https://" defaultValue={recipe?.source_url ?? ''} /></label>
     <label>Source credit <input name="source_credit" defaultValue={recipe?.source_credit} /></label>
     <label>Source or license notes <textarea name="source_notes" defaultValue={recipe?.source_notes} /></label>
-    <label>Decoration reward <input name="reward" required maxLength={80} defaultValue={recipe?.reward} /></label>
     <div className="row"><button className="secondary" name="mode" value="draft">Save as draft</button><button name="mode" value="publish">Publish</button></div>
   </form>;
 }
