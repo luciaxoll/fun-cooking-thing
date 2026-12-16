@@ -66,6 +66,10 @@ begin
   assert public.pet_shop()->'owned' = '{}'::jsonb;
   assert public.furnish_pet('rug','store') = 'unowned';
   assert public.recipe_progress() = 1;
+  assert (select count(*) from public.check_ins where user_id = other_player) = 1;
+  assert not has_table_privilege('authenticated','public.check_ins','insert,update,delete');
+  assert not has_function_privilege('anon','public.record_check_in(uuid,text,text)','execute');
+  assert not has_function_privilege('anon','public.record_custom_dish(text,text,text,text[],text[])','execute');
   perform set_config('request.jwt.claim.sub', custom_player::text, true);
   photo := custom_player::text || '/dishes/';
   insert into storage.objects(bucket_id,name)

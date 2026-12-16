@@ -1,0 +1,10 @@
+{
+  "linter": {
+    "rules": {
+      "a11y": { "useButtonType": "off", "useKeyWithClickEvents": "off" },
+      "suspicious": { "noArrayIndexKey": "off" },
+      "performance": { "noImgElement": "off" },
+      "style": { "useTemplate": "off", "noDescendingSpecificity": "off" }
+    }
+  }
+}

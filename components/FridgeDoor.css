@@ -22,6 +22,7 @@
 .freezer h2 span { font-size: .74em; vertical-align: middle; color: #f7f4da; text-shadow: 0 2px 1px #558575; }
 .chrome-handle {
   display: block; width: 22%; height: 21px; border-radius: 20px; border: 1px solid #677770;
+  /* biome-ignore lint/correctness/noInvalidDirectionInLinearGradient: --axis is a valid CSS direction */
   background: linear-gradient(var(--axis, to bottom), #788b84, #fff 14%, #e1e7e4 34%, #97a9a5 50%, #687976 60%, #e0e4d9 85%, #87928b);
   box-shadow: inset 0 0 0 2px #ffffff66, 0 3px 0 #4c675e, 2px 7px 6px #2e584955;
 }

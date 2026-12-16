@@ -1,0 +1,123 @@
+// Loopback-only stand-ins for Auth, Storage and the subset of PostgREST used
+// by these journeys. All writes, balances and permissions use real migrations.
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { startDatabase } from '../database.mjs';
+
+export async function platform() {
+  const db = await startDatabase(55533);
+  const player = await db.connect();
+  const user = {id:randomUUID(),email:'cook@example.test',aud:'authenticated',user_metadata:{},app_metadata:{}};
+  const session = {user, access_token:randomUUID(), refresh_token:randomUUID(), expires_in:3600,token_type:'bearer'};
+  await db.admin.query('insert into auth.users(id) values ($1)',[user.id]);
+  await db.admin.query("update recipes set recommended_week=date_trunc('week',now() at time zone 'UTC')::date where title='Banana cinnamon oats'");
+  await player.query('set role authenticated');
+  await player.query("select set_config('request.jwt.claim.sub',$1,false)",[user.id]);
+  let queue = Promise.resolve();
+  function rows(sql, ...args) {
+    const result = queue.then(() => player.query(sql,args));
+    queue = result.catch(() => {});
+    return result.then(r => r.rows);
+  }
+  const fixture = { db, user, failNextSave:false, delay:0 };
+  const files = new Map();
+  let registered = false;
+  const server = createServer(async (req,res) => {
+    const {pathname:path,searchParams:q} = new URL(req.url, 'http://127.0.0.1');
+    const send = (value,status=200) => {
+      res.writeHead(status,{'Content-Type':'application/json'});
+      res.end(JSON.stringify(value));
+    };
+    try {
+      const chunks=[];
+      for await (const chunk of req) chunks.push(chunk);
+      const bytes=Buffer.concat(chunks);
+      const body=bytes.length && req.headers['content-type']?.includes('json') ? JSON.parse(bytes) : {};
+      if (path === '/auth/v1/signup') {
+        registered = body.email === user.email;
+        return send(user);
+      }
+      if (path === '/auth/v1/token') {
+        if (q.get('grant_type') === 'pkce') {
+          return registered && body.auth_code === 'local-confirm' && body.code_verifier ? send(session) : send({message:'Invalid code'},400);
+        }
+        return body.email === user.email && body.password === 'test-kitchen' ? send(session) : send({message:'Invalid login'},400);
+      }
+      if (path.startsWith('/storage/v1/object/sign/player-photos/')) {
+        const image=files.get(path.split('/player-photos/')[1]);
+        res.writeHead(image ? 200 : 404, {'Content-Type':'image/png'});
+        return res.end(image);
+      }
+      if (req.headers.authorization !== 'Bearer '+session.access_token) {
+        if (path === '/rest/v1/recipes') return send([]);
+        return send({message:'Sign in required'},401);
+      }
+      if (path === '/auth/v1/user') return send(user);
+      if (path === '/auth/v1/logout') return send({});
+      if (path.startsWith('/storage/v1/object/player-photos/')) {
+        const name = path.split('/player-photos/')[1];
+        const inserted = await rows("insert into storage.objects(bucket_id,name) values ('player-photos',$1) on conflict do nothing returning id",name);
+        if (!inserted.length) return send({statusCode:'409',error:'Duplicate',message:'Already exists'},409);
+        files.set(name,bytes);
+        return send({Key:name,Id:inserted[0].id});
+      }
+      if (path === '/storage/v1/object/sign/player-photos') {
+        return send(body.paths.map(p=>({path:p,signedURL:'/object/sign/player-photos/'+p})));
+      }
+      if (path === '/storage/v1/object/player-photos' && req.method === 'DELETE') {
+        const removed = await rows("delete from storage.objects where name=any($1) returning name",body.prefixes);
+        for (const {name} of removed) files.delete(name);
+        return send(removed);
+      }
+      if (path === '/storage/v1/object/list/player-photos') {
+        return send(await rows("select id,split_part(name,'/',3) as name from storage.objects order by created_at desc limit $1 offset $2",body.limit,body.offset || 0));
+      }
+      if (path === '/rest/v1/profiles') return send((await rows('select * from profiles'))[0]);
+      if (path === '/rest/v1/pets') return send((await rows('select * from pets'))[0]);
+      if (path === '/rest/v1/pet_assets') return send(await rows('select * from pet_assets'));
+      if (path === '/rest/v1/recipes') {
+        const result=await rows(`select id,title,summary,ingredients,steps,servings,meals,cuisines,goals,
+          to_char(recommended_week,'YYYY-MM-DD') recommended_week,
+          (select coalesce(json_agg(json_build_object('id',c.id)),'[]') from check_ins c where c.recipe_id=r.id) check_ins
+          from recipes r where published order by title`);
+        return send(result.filter(r=>(!q.has('recommended_week') || q.get('recommended_week')==='eq.'+r.recommended_week)
+          && ['meals','cuisines','goals'].every(k=>!q.has(k)||r[k].some(v=>q.get(k).includes(v)))));
+      }
+      if (path === '/rest/v1/check_ins') {
+        const entries=await rows("select *, to_char(cooked_on,'YYYY-MM-DD') as cooked_on from check_ins order by check_ins.cooked_on desc,created_at desc,id desc");
+        const filter=q.get('photo_path');
+        const list=entries.filter(e=>!filter||filter.includes(e.photo_path));
+        const offset=Number(q.get('offset')||0);
+        const selected=list.slice(offset,offset+Number(q.get('limit')??1000));
+        return send(req.headers.accept?.includes('vnd.pgrst.object') ? selected[0] : selected);
+      }
+      const rpc=path.split('/rpc/')[1];
+      const calls={
+        is_owner:[],pet_shop:[],recipe_progress:[],
+        furnish_pet:['piece','operation'],record_check_in:['target_recipe','photo','note'],
+        record_custom_dish:['title','photo','note','dish_ingredients','dish_steps']
+      };
+      if (Object.hasOwn(calls,rpc)) {
+        if (rpc.startsWith('record_')) {
+          if (fixture.delay) await new Promise(resolve=>setTimeout(resolve,fixture.delay));
+          if (fixture.failNextSave) {
+            fixture.failNextSave=false;
+            return send({code:'TEST',message:'Try again'},400);
+          }
+        }
+        const args = calls[rpc];
+        const sql='select public.'+rpc+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as result';
+        return send((await rows(sql,...args.map(k=>body[k])))[0].result);
+      }
+      send({message:'Unsupported local fixture route'},404);
+    } catch (error) {
+      console.error(path,error.message);
+      send({message:'Fixture error'},500);
+    }
+  });
+  server.listen(3411,'127.0.0.1');
+  await once(server,'listening');
+  fixture.stop=async()=>{ server.close(); server.closeAllConnections(); await db.stop(); };
+  return fixture;
+}

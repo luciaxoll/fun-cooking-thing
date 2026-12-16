@@ -1,6 +1,7 @@
 'use server';
 
 import { customDishWarning, pendingPhotos } from '../lib/fridge.mjs';
+import { dishPath, inspectPhoto } from '../lib/photos.mjs';
 import { furniture } from '../lib/furniture.mjs';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -46,22 +47,18 @@ export async function signOut() {
   redirect('/');
 }
 
-const photoTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-
 async function photoPath(client, user, form, kind, returnPath = '/') {
   const file = form.get('photo');
-  const extension = photoTypes[file?.type];
-  if (!extension || !file.size || file.size > 5 * 1024 * 1024) notice(returnPath, 'Choose a JPEG, PNG, or WebP photo under 5 MB.');
+  const { error: invalid, extension } = await inspectPhoto(file);
+  if (invalid) notice(returnPath, invalid);
+  const path = kind === 'dishes'
+    ? dishPath(user.id, field(form, 'submissionId'), extension)
+    : user.id + '/portraits/' + randomUUID() + '.' + extension;
+  if (!path) notice(returnPath, 'Refresh the page before uploading.');
+  // Replays of a form share a path. Never overwrite a previous upload.
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const matches = {
-    jpg: bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
-    png: [137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value),
-    webp: Buffer.from(bytes.slice(0, 4)).toString() === 'RIFF' && Buffer.from(bytes.slice(8, 12)).toString() === 'WEBP'
-  };
-  if (!matches[extension]) notice(returnPath, 'The photo does not match its file type.');
-  const path = user.id + '/' + kind + '/' + randomUUID() + '.' + extension;
-  const { error } = await client.storage.from('player-photos').upload(path, bytes, { contentType: file.type });
-  if (error) notice(returnPath, 'The photo could not be saved. Try again.');
+  const { error } = await client.storage.from('player-photos').upload(path, bytes, { contentType: file.type, upsert: false });
+  if (error) notice(returnPath, 'Could not confirm the upload. Check your fridge before retrying.');
   return path;
 }
 
@@ -138,7 +135,7 @@ export async function furnishPet(form) {
 }
 
 export async function updatePreferences(form) {
-  const { client, user } = await session();
+  const { client } = await session();
   const timezone = field(form, 'timezone');
   try { new Intl.DateTimeFormat('en', { timeZone: timezone }); }
   catch { notice('/account', 'Enter a timezone such as America/Los_Angeles.'); }

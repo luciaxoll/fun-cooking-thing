@@ -71,3 +71,30 @@ Run `npm run build` to check the production build. Run `tests/rewards.sql` only 
 Run [the fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) after the foundation migration and before deploying the updated app. In **Owner dashboard**, assign a Monday date to each published recipe you want to recommend for that week. The recommendations change on Monday at midnight UTC.
 
 The fridge includes prior cooking journal entries. Each player can check in a recommended recipe once, even when it appears again in a different week or under **Browse all recipes**. The check uses the recipe ID and includes prior check-ins. Recipes without a recommendation date and custom dishes can be repeated freely. Existing check-ins and points are preserved.
+
+## Local verification and CI
+
+Use a non-root account and Node 24 for the same setup as CI. Run `npm ci`, then
+`npx playwright install --only-shell chromium` once. Linux may also require
+`npx playwright install-deps chromium`.
+
+- `npm run lint` runs Biome on the app, tests and configuration.
+- `npm test` runs Node unit tests and applies every migration in filename order
+  to a disposable PostgreSQL cluster on loopback port 55532. It checks player
+  creation, RLS, rewards and concurrent submissions and purchases.
+- `npm run build` verifies production compilation.
+- `npm run test:e2e` builds into `.next-e2e` and uses Chromium on port 3410
+  with an isolated test API on 3411 and a second disposable database on 55533.
+  The test build overrides both Supabase settings. It uses synthetic accounts
+  and files, real Server Actions and SQL, and local substitutes for Auth,
+  PostgREST and Storage. Never run the test SQL against a hosted project.
+
+The workflow runs these checks on pushes and PRs without project secrets.
+Before launch, use two disposable accounts on a separate Supabase preview
+to check real email delivery, PKCE redirects, cookie refresh, bucket access,
+signed URL expiry, and private journals and inventory. Sign out and back in
+after uploading and placing furniture. Verify the second account sees none
+of the first account's entries and cannot sign its photo paths.
+
+Phase 0 needs no new migration. It reuses unique photo paths and Storage's
+create-only behavior. Reverting the app commit leaves stored records intact.
