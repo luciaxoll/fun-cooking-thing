@@ -40,6 +40,27 @@ test('migrations, privacy and concurrent saves', {timeout: 45000}, async t => {
     assert.deepEqual(await other('select id from check_ins'), []);
     assert.equal((await first('select pet_shop() as shop'))[0].shop.points,5);
   });
+  await t.test('wardrobe is private, reversible and independent of points', async () => {
+    const read = async client => (await client('select pet_companion() as pet'))[0].pet;
+    const style = async (client,name,item) => (await client('select style_pet($1,$2) as ok',name,item))[0].ok;
+    assert.deepEqual((await read(first)).items.filter(i=>i.owned).map(i=>i.id), ['bow']);
+    assert.equal((await read(first)).latest,'Soup');
+    assert.equal((await read(other)).latest,null);
+    assert.deepEqual(await other('select * from pet_accessories'),[]);
+    await assert.rejects(first("insert into pet_accessories values ($1,'scarf',true)",a), {code:'42501'});
+    assert.equal(await style(other,'Another','bow'),false);
+    assert.equal(await style(first,'  ','bow'),false);
+    assert.equal(await style(first,'x'.repeat(33),'bow'),false);
+    assert.equal(await style(first,'Peach','bow'),true);
+    assert.equal(await style(second,'Oops','chef'),false);
+    assert.equal((await read(second)).equipped,'bow');
+    assert.deepEqual(await second('select name from pets'), [{name:'Peach'}]);
+    assert.deepEqual(await other('select name from pets'), [{name:'Mochi'}]);
+    assert.equal(await style(first,'Peach',''),true);
+    assert.equal((await read(second)).equipped,'');
+    assert.equal(await style(second,'Peach','bow'),true);
+    assert.equal((await first('select pet_shop() as shop'))[0].shop.points,5);
+  });
   await t.test('two purchases compete for the last five points', async () => {
     const buy = "select furnish_pet($1,'buy') as result";
     const results = await Promise.all([first(buy,'rug'),second(buy,'lamp')]);
@@ -55,6 +76,9 @@ test('migrations, privacy and concurrent saves', {timeout: 45000}, async t => {
     const results = await Promise.all([first(save,recipe,path+'1'),second(save,recipe,path+'2')]);
     assert.deepEqual(results.flat().map(r=>r.result).sort(), ['recipe_already_saved','saved']);
     assert.equal((await first('select pet_shop() as shop'))[0].shop.points,5);
+    assert.deepEqual(await first('select item from pet_accessories order by item'),[{item:'bow'},{item:'scarf'}]);
+    await Promise.all([first("select style_pet('Peach','scarf')"),second("select style_pet('Peach','bow')")]);
+    assert.equal((await first('select * from pet_accessories where equipped')).length,1);
   });
 });
 
@@ -97,4 +121,29 @@ test('pending uploads paginate across the entire bucket and cannot race a discar
   else assert.equal(saved.value,'saved');
   assert.equal((await right.query("delete from storage.objects where name=$1",[files[0]])).rowCount,0);
   assert.equal((await right.query("delete from storage.objects where name=$1",[files[1]])).rowCount,1);
+});
+
+test('existing meals unlock the wardrobe without changing the player or journal',async t=>{
+  const player=randomUUID(), asset=randomUUID();
+  const db=await startDatabase(55532,async (admin,name)=>{
+    if (!name.endsWith('_pet_companion.sql')) return;
+    await admin.query('insert into auth.users values ($1)',[player]);
+    await admin.query("insert into pet_assets(id,name) values ($1,'Old friend')",[asset]);
+    await admin.query("update pets set name='Bun', asset_id=$1, room_level=2, portrait_path='original' where user_id=$2",[asset,player]);
+    await admin.query(`insert into check_ins(user_id,recipe_title,photo_path,cooked_on)
+      select $1,'Soup','photo-'||i,current_date from generate_series(1,7) i`,[player]);
+  });
+  t.after(db.stop);
+  const {admin}=db;
+  await admin.query("select set_config('request.jwt.claim.sub',$1,false)",[player]);
+  await admin.query('set role authenticated');
+  const rows=async sql=>(await admin.query(sql)).rows;
+  assert.deepEqual(await rows('select name,asset_id,room_level,portrait_path from pets'),
+    [{name:'Bun',asset_id:asset,room_level:2,portrait_path:'original'}]);
+  assert.deepEqual(await rows('select item from pet_accessories order by item'),
+    ['bag','bow','chef','glasses','scarf','winter'].map(item=>({item})));
+  assert.deepEqual(await rows("select style_pet('Bun','winter') as ok"),[{ok:true}]);
+  assert.equal((await rows('select pet_shop() as shop'))[0].shop.points,35);
+  assert.deepEqual(await rows("select count(*)::int n from check_ins where recipe_title='Soup'"),[{n:7}]);
+  assert.deepEqual(await rows("select has_function_privilege('anon','style_pet(text,text)','execute') as allowed"),[{allowed:false}]);
 });

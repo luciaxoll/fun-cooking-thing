@@ -103,6 +103,7 @@ export async function platform() {
       const calls={
         reserve_dish_discard:['photo'],
         is_owner:[],pet_shop:[],recipe_progress:[],
+        pet_companion:[],style_pet:['pet_name','accessory'],save_pet:['change','appearance','portrait'],
         furnish_pet:['piece','operation'],record_check_in:['target_recipe','photo','note'],
         record_custom_dish:['title','photo','note','dish_ingredients','dish_steps']
       };

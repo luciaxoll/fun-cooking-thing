@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { discardUpload, submitDish } from '../app/dishes';
 import { inspectPhoto, photoAccept } from '../lib/photos.mjs';
+import Mochi from './Mochi';
+import PetViewer from './PetViewer';
 import './DishUploadForm.css';
 
-function Celebration({ receipt, preview, name }) {
+function Celebration({ receipt, preview, name, buddy }) {
   const dialog = useRef(null);
   const heading = useId();
   useEffect(() => {
@@ -17,7 +19,10 @@ function Celebration({ receipt, preview, name }) {
     aria-labelledby={heading} onClose={() => window.location.assign('/?tab=fridge')}>
     <div className="reward-art">
       <img src={preview} alt={name} />
-      <span className="reward-pet" role="img" aria-label="Mochi celebrating" />
+      <div className="reward-pet" role="img" aria-label={buddy.name + ' celebrating'}>
+        {buddy.asset?.model_url ? <PetViewer asset={buddy.asset} embedded mood="celebrate" item={buddy.item}/> :
+          <Mochi mood="celebrate" item={buddy.item}/>}
+      </div>
       <span className="sparkles" aria-hidden="true">✦</span>
     </div>
     <h2 id={heading}>{expanded ? 'Your room grew!' : 'Nicely cooked!'}</h2>
@@ -36,7 +41,7 @@ function Celebration({ receipt, preview, name }) {
   </dialog>;
 }
 
-export default function DishUploadForm({ recipe, recovery, canDiscard = false }) {
+export default function DishUploadForm({ buddy, recipe, recovery, canDiscard = false }) {
   const router = useRouter();
   const id = useId();
   const picker = useRef(null);
@@ -120,7 +125,7 @@ export default function DishUploadForm({ recipe, recovery, canDiscard = false })
   }
 
   if (receipt?.discarded) return <p role="status">Upload discarded.</p>;
-  if (receipt?.saved) return <Celebration receipt={receipt} preview={preview} name={receipt.name} />;
+  if (receipt?.saved) return <Celebration buddy={buddy} receipt={receipt} preview={preview} name={receipt.name} />;
 
   return <form method="post" onSubmit={send} className="dish-upload" aria-busy={saving}>
     <fieldset disabled={saving}>

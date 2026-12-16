@@ -68,10 +68,10 @@
 }
 .cook-button { background: #ffedbc; border-color: #c49656; color: var(--walnut); box-shadow: inset 0 2px #fff7d7,0 3px #bc8848; }
 .wood-button:hover,.cook-button:hover { filter: brightness(1.06); }
-.room-progress,.pet-settings { border-top: 1px dashed #cba972; margin: 19px 0 0; padding-top: 15px; }
+.room-progress { border-top: 1px dashed #cba972; margin: 19px 0 0; padding-top: 15px; }
 .room-progress progress { display: block; width: 100%; height: 11px; accent-color: #729955; margin: 6px 0 2px; }
 .pet-settings summary { color: var(--leaf); }
-.pet-settings .stage { margin-top: 12px; }
+
 .market { max-width: 920px; margin: auto; }
 .market-tools { margin: 18px 0 24px; }
 .market-filters button,.market-browse { background: transparent; border: 0; color: var(--leaf); border-radius: 20px; font-size: .92rem; font-weight: 650; }
@@ -115,4 +115,52 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
   .point-line { margin: 9px 0; }
   .room-journal p { margin-bottom: 10px; }
   .room-progress { margin-top: 15px; padding-top: 10px; }
+}
+
+.pet-room,.dressing-room > *,.pet-settings label { min-width: 0; }
+.pet-play,.pet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pet-play { padding: 18px 4px 0; justify-content: space-between; }
+.pet-play p { flex: 1 1 205px; margin: 0; color: var(--walnut); font: italic 1.13rem/1.35 Georgia,serif; }
+.pet-actions button { color: var(--walnut); border: 1px solid #bb8858; border-radius: 22px; min-height: 44px;
+  background: #fff5dc; padding-inline: 18px; font-weight: 650; box-shadow: 0 2px #d0aa73; }
+.pet-actions button:hover,.pet-actions [aria-pressed=true] { background: #ffdfb8; }
+.pet-settings { grid-column: 1/-1; margin-top: 12px; padding: 16px 20px; background: #fffaf0; border: 1px solid #dbb779; border-radius: 18px; }
+.pet-settings summary { font-size: 1.1rem; }
+.dressing-room { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; margin-top: 12px; }
+.dressing-room .stack { grid-template-columns: minmax(0,1fr); }
+.dressing-room button { min-height: 44px; }
+.dressing-room button:disabled { opacity: .65; cursor: default; }
+.dressing-room .stage { background: radial-gradient(ellipse at 50% 82%, #baa1a95c, transparent 25%), linear-gradient(#ece3fa, #fef3e3); }
+.dressing-room .pet-fallback .mochi { width: 180px; }
+@media(max-width:670px) {
+  .dressing-room { display: block; }
+  .room-speech { width: max-content; max-width: 88%; bottom: 59%; padding: 4px 8px; }
+  .pet-actions { width: 100%; }
+  .pet-actions button { flex: 1; padding-inline: 8px; }
+}
+.wardrobe { border: 0; padding: 0; margin: 0; }
+.wardrobe legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.outfits { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.outfits label {
+  position: relative; display: grid; justify-items: center; padding: 6px 1px; border: 2px solid #e7cda5;
+  background: #fffdf7; border-radius: 14px; font-size: .86rem; cursor: pointer; text-align: center;
+}
+.outfits .mochi { width: min(78px,100%); }
+.outfits .mochi * { animation: none; }
+.outfits input[type=radio] { position: absolute; inset: 0; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: inherit; }
+.outfits label:has(:disabled) { background: #f3ece3; cursor: default; }
+.outfits label:has(:disabled) .mochi { opacity: .62; }
+.outfits label:has(:checked) { border-color: var(--leaf); background: #e4f1d9; }
+.outfits label:has(:focus-visible) { outline: 3px solid var(--leaf); outline-offset: 1px; }
+.outfits small { font-weight: 400; font-size: .8rem; }
+.plain-outfit { display: flex; align-items: center; min-height: 44px; gap: 8px; cursor: pointer; }
+.wardrobe .plain-outfit input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--leaf); }
+.appearance-settings { grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+  border-top: 1px dashed #dbb779; padding-top: 10px; }
+.appearance-settings form { min-width: 0; align-content: start; }
+@media(max-width:670px) {
+  .appearance-settings { display: block; }
+  .outfits { gap: 4px; }
+  .outfits label { font-size: .79rem; }
+  .outfits .mochi { max-width: 65px; }
 }

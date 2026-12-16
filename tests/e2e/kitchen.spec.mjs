@@ -226,3 +226,100 @@ test('upload card and reward fit phone, tablet and desktop',async({page})=>{
     expect(await reward.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   }
 });
+
+test('pet reacts, wears an earned bow across sessions and celebrates without extra rewards',async({page})=>{
+  await login(page);
+  const capybara=page.locator('.room-reader .mochi');
+  const action=name=>page.getByRole('button',{name,exact:true});
+  await action('Say hello to Mochi').click();
+  await expect(capybara).toHaveAttribute('data-mood','greet');
+  await action('Pet').click();
+  await expect(capybara).toHaveAttribute('data-mood','happy');
+  await action('Nap').click();
+  await expect(capybara).toHaveAttribute('data-mood','sleep');
+  await action('Wake up').click();
+  await action('Feed').click();
+  await expect(capybara).toHaveAttribute('data-mood','excited');
+  await page.getByText('Customize pet').click();
+  await expect(page.getByLabel('3D appearance').locator('option:checked')).toHaveText('Mochi (capybara)');
+  await expect(page.getByRole('radio',{name:/Berry bow/})).toBeDisabled();
+  const form=await prepare(page,'Sunday soup');
+  await form.getByText('Save to fridge').click();
+  await page.getByText('Return to my pet').click();
+  await expect(page.locator('.pet-play')).toContainText('Sunday soup');
+  await action('Feed').click();
+  await expect(capybara).toHaveAttribute('data-mood','eat');
+  await expect(page.locator('.pet-play')).toContainText('Thanks for sharing Sunday soup');
+  await page.getByText('Customize pet').click();
+  await page.getByLabel('Pet name').fill('Peaches');
+  await page.getByRole('radio',{name:/Berry bow/}).check();
+  await action('Save name and outfit').click();
+  await expect(action('Say hello to Peaches')).toBeVisible();
+  await expect(capybara).toHaveAttribute('data-item','bow');
+  await expect(page.getByRole('radio',{name:/Berry bow/})).toBeChecked();
+  await expect(page.getByLabel('Pet name')).toHaveValue('Peaches');
+  await page.goto('/account');
+  await action('Sign out').click();
+  await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+  await login(page);
+  await expect(action('Say hello to Peaches')).toBeVisible();
+  await expect(capybara).toHaveAttribute('data-item','bow');
+  await expect(page.locator('.point-line')).toContainText('5 pts');
+  const next=await prepare(page,'Sunday soup');
+  await next.getByText('Save to fridge').click();
+  await expect(page.getByRole('img',{name:'Peaches celebrating'}).locator('.mochi[data-mood=celebrate]')).toHaveAttribute('data-item','bow');
+  await expect(page.getByRole('dialog')).toContainText('10 points to spend');
+  await page.getByText('Return to my pet').click();
+  await page.getByText('Customize pet').click();
+  await page.getByRole('radio',{name:'No accessory'}).check();
+  await action('Save name and outfit').click();
+  await expect(capybara).toHaveAttribute('data-item','');
+  await expect(page.getByRole('radio',{name:'No accessory'})).toBeChecked();
+  await action('Save appearance').click();
+  await expect(page.getByText('Pet appearance saved.')).toBeVisible();
+  await page.reload();
+  await expect(action('Say hello to Peaches')).toBeVisible();
+  await expect(capybara).toHaveAttribute('data-item','');
+  await expect(page.locator('.point-line')).toContainText('10 pts');
+  expect(await dishCount()).toBe(2);
+});
+
+test('mobile wardrobe and motion preferences work without WebGL',async({page})=>{
+  await page.setViewportSize({width:360,height:780});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>{
+    const original=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(kind,...args) {
+      return kind.includes('webgl') ? null : original.call(this,kind,...args);
+    };
+  });
+  await login(page);
+  await page.getByText('Customize pet').click();
+  await expect(page.getByText('3D view unavailable')).toBeVisible();
+  await expect(page.locator('.pet-fallback .mochi')).toBeVisible();
+  await expect(page.locator('.room-reader .mochi-hop')).toHaveCSS('animation-name','none');
+  await page.getByLabel('Pet name').fill('小桃');
+  await page.getByText('Save name and outfit').click();
+  await expect(page.getByRole('button',{name:'Say hello to 小桃'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('starter 3D viewer can pause and turn with a drag on WebGL devices',async({page})=>{
+  await login(page);
+  test.skip(!await page.evaluate(()=>Boolean(document.createElement('canvas').getContext('webgl2'))),'WebGL2 unavailable');
+  await page.getByText('Customize pet').click();
+  const canvas = page.locator('.pet-settings canvas');
+  await expect(canvas).toBeVisible();
+  await page.getByText('Pause bounce').click();
+  await expect(page.getByText('Play bounce')).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  const box=await canvas.boundingBox();
+  const before=await canvas.screenshot();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2+95,box.y+box.height/2+24,{steps:8});
+  await page.mouse.up();
+  await expect.poll(async()=> (await canvas.screenshot()).equals(before)).toBe(false);
+  await page.getByText('Play bounce').click();
+  await expect(page.getByText('Pause bounce')).toBeVisible();
+});
