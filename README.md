@@ -1,6 +1,6 @@
 # Little Kitchen
 
-Little Kitchen is a cooking journal and pet game. Pick a recipe, cook it, log a dish photo, and earn five points for furniture. Three different recipes unlock a larger room.
+Little Kitchen is a cooking journal and pet game. Pick a recipe, cook it, log a dish photo, and earn five points for furniture. Three different dishes unlock a larger room.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Set up Supabase
 
 1. Open your project's SQL Editor and run [the foundation migration](supabase/migrations/20261205000000_foundation.sql) once. It creates the tables, row-level policies, photo bucket, and three starter recipes.
-   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Finally, apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Skip migrations already applied.
+   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Skip migrations already applied.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` using your Supabase project settings. Restart the dev server. The app uses the publishable key for requests.
 3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. The default **Confirm sign up** template works with this app. Open the confirmation link in the same browser you used to sign up. With Supabase's built-in sender, use an email that belongs to the project team. Configure custom SMTP before allowing public email sign-ups.
 4. Create your account in the app. Copy its user ID from **Authentication → Users**, then grant owner access in SQL Editor:
@@ -26,7 +26,7 @@ Open [http://localhost:3000](http://localhost:3000).
    values ('REPLACE_WITH_YOUR_AUTH_USER_UUID')
    on conflict do nothing;
    ```
-5. Reload the app and open **Owner dashboard**. Set your timezone under **Account** so the daily check-in follows your local calendar. New accounts start in UTC.
+5. Reload the app and open **Owner dashboard**. Set your timezone under **Account** so your fridge dates follow your local calendar. New accounts start in UTC.
 
 To serve the production build, run `npm run build` and `npm start`. On a deployed environment, set both Supabase variables before the build and use its HTTPS origin in the Supabase email configuration.
 
@@ -38,9 +38,9 @@ Save a recipe as a draft to keep it out of the public catalog. Publish it when r
 
 ## Earn points and furnish the room
 
-Each successful custom dish or recipe check-in earns five points, including existing and repeat dishes. One dish counts per local day. The balance equals five times the number of saved check-ins minus the original prices paid. Removing a fridge magnet leaves the check-in intact.
+Each saved dish earns five points. You can save multiple dishes on the same day, including custom dishes with the same name. The balance equals five times the number of saved check-ins minus the original prices paid. Removing a fridge magnet leaves the check-in intact.
 
-Choose **Shop**, select a piece to preview it, then confirm the purchase. The piece appears in its spot in the cottage. Tap it to put it away and use **Shop → My furniture** to place it again for free. The database sets prices, locks the player profile during purchases and allows one copy per piece. Three distinct catalog recipes expand the room. Repeating a recipe earns points without advancing that counter.
+Choose **Shop**, select a piece to preview it, then confirm the purchase. The piece appears in its spot in the cottage. Tap it to put it away and use **Shop → My furniture** to place it again for free. The database sets prices, locks the player profile during purchases and allows one copy per piece. Three different dishes expand the room. Mix catalog recipes and custom dishes in any combination. Each catalog recipe counts once by ID and each custom dish counts once by name, ignoring capitalization and surrounding spaces. Repeats still earn points.
 
 ## Change the pet
 
@@ -58,7 +58,7 @@ Choose **Shop**, select a piece to preview it, then confirm the purchase. The pi
 | `proxy.js` | Session refresh and private cache headers |
 | `supabase/migrations/` | Schema, access policies, check-in and pet functions, starter data |
 
-The app uses Next.js App Router and React Three Fiber. Supabase Auth manages email sign-ins. All players share the same PostgreSQL schema, with row-level policies enforcing access to each player's records and storage. A database transaction records the dish and updates the room. A unique constraint limits each player to one check-in per local date. Photos are private and displayed using short-lived signed URLs.
+The app uses Next.js App Router and React Three Fiber. Supabase Auth manages email sign-ins. All players share the same PostgreSQL schema, with row-level policies enforcing access to each player's records and storage. A database transaction records the dish and updates the room. Each photo upload has a unique storage path so recovering the same upload twice cannot award extra points. Photos are private and displayed using short-lived signed URLs.
 
 ## Scope and verification
 
@@ -70,4 +70,4 @@ Run `npm run build` to check the production build. Run `tests/rewards.sql` only 
 
 Run [the fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) after the foundation migration and before deploying the updated app. In **Owner dashboard**, assign a Monday date to each published recipe you want to recommend for that week. The recommendations change on Monday at midnight UTC.
 
-The fridge includes prior cooking journal entries. A custom dish uses the same daily check-in as a catalog recipe. Weekly recommendations earn the same five points as other dishes.
+The fridge includes prior cooking journal entries. Each player can check in a recommended recipe once, even when it appears again in a different week or under **Browse all recipes**. The check uses the recipe ID and includes prior check-ins. Recipes without a recommendation date and custom dishes can be repeated freely. Existing check-ins and points are preserved.

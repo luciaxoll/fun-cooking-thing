@@ -17,7 +17,7 @@ export default async function Account({ searchParams }) {
       <p>{user.email}</p>
       <form className="card stack" action={updatePreferences}>
         <label>Timezone <input name="timezone" defaultValue={profile?.timezone ?? 'UTC'} required placeholder="America/Los_Angeles" /></label>
-        <small>Use an IANA timezone such as America/Los_Angeles. Your check-in day follows this timezone.</small>
+        <small>Use an IANA timezone such as America/Los_Angeles. Your fridge uses it to date each dish.</small>
         <label>Default recipe preference <select name="goal" defaultValue={profile?.goal ?? ''}><option value="">Any preference</option>{filters.goals.map(goal => <option key={goal}>{goal}</option>)}</select></label>
         <button>Save preferences</button>
       </form>
