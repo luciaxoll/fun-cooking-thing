@@ -63,7 +63,7 @@ function PetSettings({ pet, assets, portrait, companion }) {
     <form action={updatePet} className="stack">
       <input type="hidden" name="change" value="appearance" />
       <label>3D appearance <select name="appearance" defaultValue={pet.asset_id}>
-        {assets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        {assets.map(item => <option key={item.id} value={item.id}>{item.model_url ? item.name : item.name + ' (capybara)'}</option>)}
       </select></label>
       <button>Save appearance</button>
     </form>

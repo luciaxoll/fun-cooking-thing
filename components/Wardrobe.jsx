@@ -16,7 +16,7 @@ export default function Wardrobe({ pet, companion, portrait, asset, children }) 
     {open && <div className="dressing-room">
       <div>
         <PetViewer asset={asset} portrait={portrait} expanded={pet.room_level === 2} item={item} />
-        {asset?.model_url && <p>Wearables fit the starter bunny. Your selection stays saved when you switch models.</p>}
+        {asset?.model_url && <p>Wearables fit the starter capybara. Your selection stays saved when you switch models.</p>}
       </div>
       <div>
         {companion ? <form action={save} className="stack" onReset={event=>event.preventDefault()}>
