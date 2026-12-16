@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 
 // This harness never accepts a connection string or opens a hosted database.
-export async function startDatabase(port) {
+export async function startDatabase(port, beforeMigration) {
   const db = new EmbeddedPostgres({
     databaseDir: await mkdtemp(join(tmpdir(), 'little-kitchen-')),
     port, password: randomUUID(), authMethod: 'scram-sha-256',
@@ -31,6 +31,7 @@ export async function startDatabase(port) {
     const admin = await connect();
     await admin.query(await readFile('tests/platform.sql', 'utf8'));
     for (const name of (await readdir('supabase/migrations')).filter(n => n.endsWith('.sql')).sort()) {
+      await beforeMigration?.(admin, name);
       await admin.query(await readFile(join('supabase/migrations', name), 'utf8'));
     }
     return { admin, connect, stop };

@@ -6,6 +6,7 @@ import { useFormStatus } from 'react-dom';
 import { furnishPet } from '../app/actions';
 import { furniture, itemState } from '../lib/furniture.mjs';
 import PetViewer from './PetViewer';
+import Mochi from './Mochi';
 import './Cottage.css';
 
 function Sprite({ cell }) {
@@ -17,15 +18,7 @@ function Wallet({ points }) {
   return <span className="pet-wallet"><Sprite cell={8} />{points ?? '—'} pts</span>;
 }
 
-function Scene({ name, owned, preview, asset, onSelect }) {
-  const [greeting, setGreeting] = useState(0);
-  const sayings = ['One more chapter…', 'I saved you a seat!', 'What’s cooking today?', 'Tea time?'];
-  useEffect(() => {
-    if (!greeting) return;
-    const timer = setTimeout(() => setGreeting(0), 3500);
-    return () => clearTimeout(timer);
-  }, [greeting]);
-
+function Scene({ name, owned, preview, asset, onSelect, item, mood, greet, message }) {
   return <div className="cottage-scene">
     <div className="sun-dust" aria-hidden="true"><i/><i/><i/><i/><i/></div>
     {furniture.map(item => {
@@ -36,10 +29,49 @@ function Scene({ name, owned, preview, asset, onSelect }) {
         ? <button key={id} className={'furnishing piece-' + id} style={style} aria-label={'Manage ' + name} onClick={() => onSelect(item)}><Sprite cell={sprite} /></button>
         : <span key={id} className={'furnishing piece-' + id} style={style}><Sprite cell={sprite} /></span>;
     })}
-    {asset?.model_url && onSelect ? <div className="room-model"><PetViewer asset={asset} embedded /></div>
-      : onSelect ? <button className="room-reader" onClick={() => setGreeting(value => value + 1)} aria-label={'Say hello to ' + name}><Sprite cell={0} /></button>
-      : !asset?.model_url && <span className="room-reader"><Sprite cell={0} /></span>}
-    {greeting > 0 && <span role="status" className="room-speech">{sayings[(greeting - 1) % sayings.length]}</span>}
+    {asset?.model_url && onSelect ? <div className="room-model">
+      <PetViewer asset={asset} embedded mood={mood} item={item} onTap={greet} />
+    </div> : onSelect ? <button className="room-reader" onClick={greet} aria-label={'Say hello to ' + name}>
+      <Mochi mood={mood} item={item}/>
+    </button> : !asset?.model_url && <span className="room-reader"><Mochi item={item}/></span>}
+    {message && <span className="room-speech" aria-hidden="true">{message}</span>}
+  </div>;
+}
+
+function PetRoom({ name, owned, asset, companion, onSelect }) {
+  const [reaction, react] = useState(null);
+  const latest = companion?.latest;
+  const sleeping = reaction?.mood === 'sleep';
+  useEffect(() => {
+    if (!reaction || sleeping) return;
+    const timer = setTimeout(() => react(null), 3400);
+    return () => clearTimeout(timer);
+  }, [reaction, sleeping]);
+
+  function greet() {
+    const lines = ['I saved you a seat!', 'Tea time?', 'What’s cooking?', 'Hello, chef!'];
+    if (latest) lines.push('That was delicious!', 'Seconds, please!');
+    const options = lines.filter(line => line !== reaction?.line);
+    const line = options[Math.floor(Math.random() * options.length)];
+    react({ mood: reaction?.mood === 'greet' ? 'excited' : 'greet', line });
+  }
+  return <div className="pet-room">
+    <div className="room-frame">
+      <Scene name={name} owned={owned} asset={asset} onSelect={onSelect} item={companion?.equipped}
+        mood={reaction?.mood} message={reaction?.line} greet={greet}/>
+    </div>
+    <div className="pet-play">
+      <p aria-live="polite" aria-atomic="true">
+        {reaction?.line || (latest ? 'I loved your ' + latest + '!' : 'Tap me to say hello!')}
+        {reaction?.mood === 'eat' && ' Thanks for sharing ' + latest + '!'}
+      </p>
+      <div className="pet-actions">
+        {asset?.model_url && <button onClick={greet}>Say hello</button>}
+        <button onClick={()=>react({mood:'happy',line:'More cuddles!'})}>Pet</button>
+        <button onClick={()=>react(latest ? {mood:'eat',line:'Yum!'} : {mood:'excited',line:'Let’s cook together!'})}>Feed</button>
+        <button aria-pressed={sleeping} onClick={()=>sleeping ? greet() : react({mood:'sleep',line:'Sweet dreams…'})}>{sleeping ? 'Wake up' : 'Nap'}</button>
+      </div>
+    </div>
   </div>;
 }
 
@@ -48,7 +80,7 @@ function SubmitPiece({ label }) {
   return <button className="wood-button" disabled={pending}>{pending ? 'Saving…' : label}</button>;
 }
 
-function ItemDialog({ item, shop, signedIn, asset, close }) {
+function ItemDialog({ item, shop, signedIn, asset, accessory, close }) {
   const modal = useRef(null);
   useEffect(() => { modal.current.showModal(); }, []);
   const action = itemState(shop, item.id);
@@ -59,7 +91,7 @@ function ItemDialog({ item, shop, signedIn, asset, close }) {
       onClick={event => { if (event.target === modal.current) modal.current.close(); }}>
     <div>
       <button type="button" className="cottage-close" aria-label="Close preview" onClick={() => modal.current.close()}>×</button>
-      <Scene owned={owned} preview={item.id} asset={asset} />
+      <Scene item={accessory} owned={owned} preview={item.id} asset={asset} />
       <div className="piece-details">
         <h2 id="piece-title">{item.name}</h2>
         {!signedIn ? <Link href="/account">Sign in to shop</Link> : !shop ? <p>Shop unavailable. Refresh to try again.</p> :
@@ -76,7 +108,7 @@ function ItemDialog({ item, shop, signedIn, asset, close }) {
   </dialog>;
 }
 
-export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait, dishProgress, children }) {
+export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait, dishProgress, companion, children }) {
   const [selection, setSelection] = useState(null);
   const [collection, setCollection] = useState(false);
   const owned = shop?.owned ?? {};
@@ -108,9 +140,7 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
       })}</ul>
       <p className="market-help">{signedIn ? 'Earn 5 points per dish. Tap any piece to preview it in your room.' : <Link href="/account">Sign in to earn points and shop for furniture.</Link>}</p>
     </div> : <div className={'room-layout' + (expanded ? ' larger' : '')}>
-      <div className="room-frame">
-        <Scene name={name} owned={owned} onSelect={setSelection} asset={asset} />
-      </div>
+      <PetRoom key={companion?.latest} name={name} owned={owned} onSelect={setSelection} asset={asset} companion={companion}/>
       <aside className="room-journal">
         <div className="room-name">
           {portrait && <img src={portrait} alt="Your pet portrait" />}
@@ -126,10 +156,10 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
             <progress aria-label="Different dishes for room expansion" value={dishProgress} max={3} />
             <small>{dishProgress} of 3 different dishes.{!expanded && ' Your own dishes count too!'}</small>
           </div>}
-          {children}
         </>}
       </aside>
+      {signedIn && children}
     </div>}
-    {selection && <ItemDialog item={selection} signedIn={signedIn} shop={shop} asset={asset} close={() => setSelection(null)} />}
+    {selection && <ItemDialog accessory={companion?.equipped} item={selection} signedIn={signedIn} shop={shop} asset={asset} close={() => setSelection(null)} />}
   </section>;
 }

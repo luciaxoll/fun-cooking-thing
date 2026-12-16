@@ -6,7 +6,7 @@ import { updatePet } from './actions';
 import FridgeDoor from '../components/FridgeDoor';
 import MagnetBoard from '../components/MagnetBoard';
 import Cottage from '../components/Cottage';
-import PetViewer from '../components/PetViewer';
+import Wardrobe from '../components/Wardrobe';
 import { filters, labels, recipeQuery } from '../lib/catalog';
 import { configured, database } from '../lib/supabase';
 
@@ -19,7 +19,7 @@ function publishedRecipes(client, user) {
   return user ? query.eq('check_ins.user_id', user.id).limit(1, { referencedTable: 'check_ins' }) : query;
 }
 
-function Recipe({ recipe, signedIn }) {
+function Recipe({ recipe, signedIn, buddy }) {
   const completed = recipe.recommended_week && recipe.check_ins?.length > 0;
   const tags = [...recipe.meals, ...recipe.cuisines.map(cuisine => cuisine === 'Other' ? recipe.other_cuisine || 'Other' : cuisine), ...recipe.goals];
   const nutrition = [
@@ -39,7 +39,7 @@ function Recipe({ recipe, signedIn }) {
       <h4>Steps</h4><ol>{recipe.steps.map((line, index) => <li key={index}>{line}</li>)}</ol>
       {recipe.source_url ? <a href={recipe.source_url} rel="noreferrer">Recipe source{recipe.source_credit && ' · ' + recipe.source_credit}</a> : recipe.source_credit && <p>{recipe.source_credit}</p>}
       {completed ? <p>You’ve already checked in this recommendation. You can still cook it and upload your own version.</p>
-      : signedIn ? <DishUploadForm recipe={{ id:recipe.id, title:recipe.title }} /> : <p><Link href="/account">Sign in to log this dish</Link></p>}
+      : signedIn ? <DishUploadForm buddy={buddy} recipe={{ id:recipe.id, title:recipe.title }} /> : <p><Link href="/account">Sign in to log this dish</Link></p>}
     </details>
   </article>;
 }
@@ -57,11 +57,9 @@ function FilterForm({ selected }) {
   </form>;
 }
 
-function PetSettings({ pet, assets, portrait }) {
+function PetSettings({ pet, assets, portrait, companion }) {
   const asset = assets.find(candidate => candidate.id === pet.asset_id);
-  return <details className="pet-settings">
-    <summary>Customize pet</summary>
-    <PetViewer asset={asset} portrait={portrait} expanded={pet.room_level === 2} />
+  return <Wardrobe pet={pet} companion={companion} asset={asset} portrait={portrait}>
     <form action={updatePet} className="stack">
       <input type="hidden" name="change" value="appearance" />
       <label>3D appearance <select name="appearance" defaultValue={pet.asset_id}>
@@ -76,7 +74,7 @@ function PetSettings({ pet, assets, portrait }) {
       <button>Save portrait</button>
     </form>
     {portrait && <form action={updatePet}><button className="secondary" name="change" value="reset">Remove portrait</button></form>}
-  </details>;
+  </Wardrobe>;
 }
 
 async function signedPhotos(client, paths) {
@@ -102,15 +100,16 @@ export default async function Home({ searchParams }) {
   const journal = Math.max(1, Math.min(10000, parseInt(params.journal, 10) || 1));
   const skip = (journal - 1) * pageSize;
   const empty = { data: null };
-  const [profile, pet, assets, entries, progress, owner, shop] = user ? await Promise.all([
+  const [profile, pet, assets, entries, progress, owner, shop, companion] = user ? await Promise.all([
     client.from('profiles').select('goal').eq('user_id', user.id).single(),
     client.from('pets').select('name,asset_id,room_level,portrait_path').eq('user_id', user.id).single(),
     client.from('pet_assets').select('id,name,model_url,idle_clip').order('name'),
     tab === 'fridge' ? loadFridge(client, user.id, skip, pageSize) : empty,
     tab === 'pet' ? client.rpc('recipe_progress') : empty,
     client.rpc('is_owner'),
-    tab === 'pet' || tab === 'shop' ? client.rpc('pet_shop') : empty
-  ]) : [empty, empty, empty, empty, empty, empty, empty];
+    tab === 'pet' || tab === 'shop' ? client.rpc('pet_shop') : empty,
+    client.rpc('pet_companion')
+  ]) : [empty, empty, empty, empty, empty, empty, empty, empty];
   const selected = Object.fromEntries(Object.entries(filters).map(([kind, options]) => {
     const value = params[kind] ?? (kind === 'goals' ? profile.data?.goal : '');
     return [kind, options.includes(value) ? value : ''];
@@ -132,6 +131,8 @@ export default async function Home({ searchParams }) {
   const visibleEntries = (entries.data ?? []).slice(0, pageSize);
   const pending = user && tab === 'fridge' && journal === 1 && !entries.error
     ? await pendingPhotos(client, user.id, params.after) : { items:[] };
+  const asset = assets.data?.find(asset => asset.id === pet.data?.asset_id);
+  const buddy = { name:pet.data?.name ?? 'Mochi', item:companion.data?.equipped ?? '', asset };
   const portraitPath = pet.data?.portrait_path;
   const paths = [...(pending?.items ?? []).map(item => item.photo_path), ...visibleEntries.map(entry => entry.photo_path), ...(portraitPath ? [portraitPath] : [])];
   const photos = client ? await signedPhotos(client, paths) : new Map();
@@ -152,28 +153,28 @@ export default async function Home({ searchParams }) {
       {(tab === 'pet' || tab === 'shop') && <Cottage
         key={JSON.stringify([user?.id, tab, shop.data?.owned, params.notice])}
         signedIn={Boolean(user)} shopping={tab === 'shop'} shop={shop.data}
-        pet={pet.data} asset={assets.data?.find(asset => asset.id === pet.data?.asset_id)}
+        pet={pet.data} asset={asset} companion={companion.data}
         portrait={photos.get(portraitPath)} dishProgress={progress.data}>
-        {pet.data && <PetSettings pet={pet.data} assets={assets.data ?? []} portrait={photos.get(portraitPath)} />}
+        {pet.data && <PetSettings companion={companion.data} pet={pet.data} assets={assets.data ?? []} portrait={photos.get(portraitPath)} />}
       </Cottage>}
       {tab === 'cook' && <div className="workspace">
         <section className="card">
           <h2>Add your dish</h2>
           <p className="muted">Earn 5 points per dish. No daily limit, and repeats are welcome.</p>
-          {user ? <DishUploadForm /> : <Link href="/account">Sign in to add your dish</Link>}
+          {user ? <DishUploadForm buddy={buddy} /> : <Link href="/account">Sign in to add your dish</Link>}
         </section>
         <aside id="recipes" className="card" aria-labelledby="recipes-heading">
           <h2 id="recipes-heading">This week’s recommendations</h2>
           <p className="muted">Check in each recommended recipe once to earn 5 points.</p>
           {weekly.error ? <p role="alert">Could not load weekly recommendations.</p> :
             !weekly.data?.length && <p>No recommendations this week.</p>}
-          {weekly.data?.map(recipe => <Recipe key={recipe.id} recipe={recipe} signedIn={Boolean(user)} />)}
+          {weekly.data?.map(recipe => <Recipe buddy={buddy} key={recipe.id} recipe={recipe} signedIn={Boolean(user)} />)}
           <details>
           <summary>Browse all recipes</summary>
           {ready && <FilterForm selected={selected} />}
           {recipeResult.error && <p role="alert">Could not load recipes. Refresh to retry.</p>}
           {ready && !recipeResult.error && !recipeResult.data?.length && <p>No recipes match these filters.</p>}
-          {recipeResult.data?.map(recipe => <Recipe key={recipe.id} recipe={recipe} signedIn={Boolean(user)} />)}
+          {recipeResult.data?.map(recipe => <Recipe buddy={buddy} key={recipe.id} recipe={recipe} signedIn={Boolean(user)} />)}
           </details>
         </aside>
       </div>}
@@ -201,7 +202,7 @@ export default async function Home({ searchParams }) {
             {pending.items.map(({photo_path:path, discarding, possible_copy}) => <li key={path}>
               {entries.missingDetails || !photos.has(path)
                 ? photos.has(path) ? <img src={photos.get(path)} alt="Unfinished dish upload" /> : <p>Preview unavailable. Refresh to retry.</p>
-                : <DishUploadForm recovery={{ path, url:photos.get(path), discarding, possibleCopy:possible_copy }} canDiscard={!pending.legacy} />}
+                : <DishUploadForm buddy={buddy} recovery={{ path, url:photos.get(path), discarding, possibleCopy:possible_copy }} canDiscard={!pending.legacy} />}
             </li>)}
           </ul>
           <nav className="row" aria-label="Unfinished uploads">

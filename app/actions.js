@@ -154,3 +154,16 @@ export async function addAppearance(form) {
   });
   notice('/owner', error ? 'Could not add the appearance.' : 'Appearance added to the pet room.');
 }
+
+export async function stylePet(_previous, form) {
+  const { client } = await session();
+  const pet_name = field(form, 'pet_name');
+  const accessory = form.get('accessory');
+  if (!pet_name || pet_name.length > 32 || typeof accessory !== 'string' || accessory.length > 32) {
+    return { error: 'Enter a name of up to 32 characters and choose an outfit.' };
+  }
+  const { data, error } = await client.rpc('style_pet', { pet_name, accessory });
+  if (error || !data) return { error: 'Could not save. Check your name and choose an unlocked accessory.' };
+  revalidatePath('/');
+  return { saved: true };
+}

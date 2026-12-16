@@ -1,0 +1,25 @@
+.mochi { width: 100%; height: auto; display: block; overflow: visible; pointer-events: none; }
+.mochi-head { transform-origin: 100px 130px; }
+.mochi-paw { transform-origin: 136px 138px; }
+.mochi-eyes,.mochi-mouth { transform-box: fill-box; transform-origin: center; }
+.mochi[data-mood=sleep] .mochi-head { transform: translateY(9px) rotate(-8deg); }
+.mochi[data-mood=happy] .mochi-head { transform: rotate(7deg); }
+.mochi[data-mood=greet] .mochi-paw { transform: rotate(-105deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .mochi-head,.mochi-paw { transition: transform .32s ease; }
+  .mochi-eyes { animation: mochi-blink 4.2s infinite; }
+  .mochi-hop { animation: mochi-breathe 3.4s ease-in-out infinite; }
+  .mochi[data-mood=sleep] .mochi-hop { animation-duration: 5s; }
+  .mochi:is([data-mood=excited],[data-mood=celebrate]) .mochi-hop { animation: mochi-jump .48s ease-in-out 3; }
+  .mochi[data-mood=greet] .mochi-paw { animation: mochi-wave .52s ease-in-out 4; }
+  .mochi[data-mood=eat] .mochi-head,.mochi-bowl { animation: mochi-nibble .55s ease-in-out 5; }
+  .mochi-bowl { animation-direction: reverse; }
+  .mochi-mouth { animation: mochi-chew .55s ease-in-out 5; }
+  .mochi-heart { animation: mochi-breathe .8s ease-in-out 3; }
+  @keyframes mochi-breathe { 50% { transform: translateY(-4px); } }
+  @keyframes mochi-blink { 0%,90%,96%,100% { transform: scaleY(1); } 93% { transform: scaleY(.06); } }
+  @keyframes mochi-jump { 45% { transform: translateY(-15px); } }
+  @keyframes mochi-wave { 50% { transform: rotate(-144deg); } }
+  @keyframes mochi-nibble { 50% { transform: translateY(5px) rotate(3deg); } }
+  @keyframes mochi-chew { 50% { transform: scaleY(.24); } }
+}
