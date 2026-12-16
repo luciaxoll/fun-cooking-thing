@@ -98,3 +98,53 @@ of the first account's entries and cannot sign its photo paths.
 
 Phase 0 needs no new migration. It reuses unique photo paths and Storage's
 create-only behavior. Reverting the app commit leaves stored records intact.
+
+## Upload and recovery (Phase 1)
+
+Choose **Add dish** or open a recipe. Pick a JPEG, PNG or WebP up to 5 MB.
+Where supported, **Take photo** opens the camera. Images are previewed locally
+and uploaded at their original quality. Export unsupported formats such as
+HEIC to JPEG first. Notes and the photo stay in the open form after errors.
+Refresh or navigation clears unsaved text. Retry with the same photo after
+a connection issue. Changing photos starts a different upload.
+
+A successful save opens a read-only celebration with the photo, five points,
+balance, and room progress. The third distinct dish also expands the room.
+A lost confirmation can leave a saved entry, so check **Fridge** before
+starting another upload. If the balance service is offline, visit **Pet**
+to check it later. No points are awarded by opening or closing the dialog.
+
+### Database rollout
+
+After the six earlier migrations, apply
+[20261216000000_dish_recovery.sql](supabase/migrations/20261216000000_dish_recovery.sql)
+once in an isolated preview. Test before requesting production approval.
+It adds an owner-only discard marker table, two authenticated functions
+and a trigger that blocks saves of photos reserved for removal. Existing
+dishes, points, prices, policies and original migrations stay intact.
+
+**Fridge → Unfinished uploads** shows twelve outstanding photos at a time.
+The query skips saved paths before pagination. If Storage reports the
+same ETag as a saved image, confirm that the photo is for a separate meal. Finish with a name and
+optional notes, or confirm **Discard upload** to permanently remove only
+an unfinished file. This is separate from hiding a saved magnet. A removal
+that fails after reservation can be retried from the fridge. A marker keeps
+the abandoned path from being reused. Files are removed via the Storage API.
+Without the migration, the app scans Storage in batches, offers up to twelve
+recoveries at a time and disables discard.
+
+**Recovery plan.** Revert the application first and leave the additive
+migration installed. If the transaction fails, roll it back and retry
+after fixing the reported issue. Before retiring the database changes,
+stop writes, check outstanding reservations against Storage, finish failed
+removals and back up the marker table. Keep the guard in place until all
+pending removals are resolved. Do not delete journal rows or edit Storage
+metadata directly.
+
+**Preview checklist.** Save two distinct custom dishes and one recommended
+recipe. Verify 15 points before purchases, the expansion dialog, and three
+magnets after a reload. Check the recommendation in both lists. Interrupt
+a save after Storage upload, retry once and confirm a single entry. With
+a second unfinished upload, cancel discard, then confirm it. Check that
+saved photos are still accessible to their owner. Repeat on a real phone
+with camera permissions and reduced motion enabled.

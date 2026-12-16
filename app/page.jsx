@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import DishUploadForm from '../components/DishUploadForm';
 import { loadFridge, pendingPhotos } from '../lib/fridge.mjs';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { checkIn, saveCustomDish, updatePet } from './actions';
+import { updatePet } from './actions';
 import FridgeDoor from '../components/FridgeDoor';
 import MagnetBoard from '../components/MagnetBoard';
 import Cottage from '../components/Cottage';
@@ -39,13 +39,7 @@ function Recipe({ recipe, signedIn }) {
       <h4>Steps</h4><ol>{recipe.steps.map((line, index) => <li key={index}>{line}</li>)}</ol>
       {recipe.source_url ? <a href={recipe.source_url} rel="noreferrer">Recipe source{recipe.source_credit && ' · ' + recipe.source_credit}</a> : recipe.source_credit && <p>{recipe.source_credit}</p>}
       {completed ? <p>You’ve already checked in this recommendation. You can still cook it and upload your own version.</p>
-      : signedIn ? <form action={checkIn} className="stack check-in">
-        <input type="hidden" name="submissionId" value={randomUUID()} />
-        <input type="hidden" name="recipe" value={recipe.id} />
-        <label>Dish photo <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-        <label>Cooking notes <textarea name="note" maxLength={500} placeholder="What would you try next time?" /></label>
-        <button>Check in</button>
-      </form> : <p><Link href="/account">Sign in to log this dish</Link></p>}
+      : signedIn ? <DishUploadForm recipe={{ id:recipe.id, title:recipe.title }} /> : <p><Link href="/account">Sign in to log this dish</Link></p>}
     </details>
   </article>;
 }
@@ -137,9 +131,9 @@ export default async function Home({ searchParams }) {
     : empty;
   const visibleEntries = (entries.data ?? []).slice(0, pageSize);
   const pending = user && tab === 'fridge' && journal === 1 && !entries.error
-    ? await pendingPhotos(client, user.id) : [];
+    ? await pendingPhotos(client, user.id, params.after) : { items:[] };
   const portraitPath = pet.data?.portrait_path;
-  const paths = [...(pending ?? []), ...visibleEntries.map(entry => entry.photo_path), ...(portraitPath ? [portraitPath] : [])];
+  const paths = [...(pending?.items ?? []).map(item => item.photo_path), ...visibleEntries.map(entry => entry.photo_path), ...(portraitPath ? [portraitPath] : [])];
   const photos = client ? await signedPhotos(client, paths) : new Map();
   const journalLink = number => '/?' + new URLSearchParams({ tab: 'fridge', journal: String(number) }) + '#journal';
 
@@ -164,17 +158,9 @@ export default async function Home({ searchParams }) {
       </Cottage>}
       {tab === 'cook' && <div className="workspace">
         <section className="card">
-          <h2>Upload your own dish</h2>
-          <p className="muted">Upload as many dishes as you like, including repeats. Each dish earns 5 points.</p>
-          {user ? <form action={saveCustomDish} className="stack">
-            <input type="hidden" name="submissionId" value={randomUUID()} />
-            <label>Dish name <input name="title" required maxLength={120} /></label>
-            <label>Ingredients, one per line <textarea name="ingredients" maxLength={5000} /></label>
-            <label>Steps, one per line <textarea name="steps" maxLength={5000} /></label>
-            <label>Cooking notes <textarea name="note" maxLength={500} /></label>
-            <label>Dish photo <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-            <button>Save to fridge</button>
-          </form> : <Link href="/account">Sign in to add your dish</Link>}
+          <h2>Add your dish</h2>
+          <p className="muted">Earn 5 points per dish. No daily limit, and repeats are welcome.</p>
+          {user ? <DishUploadForm /> : <Link href="/account">Sign in to add your dish</Link>}
         </section>
         <aside id="recipes" className="card" aria-labelledby="recipes-heading">
           <h2 id="recipes-heading">This week’s recommendations</h2>
@@ -205,26 +191,23 @@ export default async function Home({ searchParams }) {
           {entries.data?.length > pageSize && <Link href={journalLink(journal + 1)}>Older dishes</Link>}
         </div>}
         {pending === null && <p role="alert">Could not check for unfinished uploads. Refresh to try again.</p>}
-        {pending?.length > 0 && <section className="card journal">
+        {(pending?.items.length > 0 || pending?.cursor) && <section id="unfinished" className="card journal">
           <h3>Unfinished uploads</h3>
-          <p>These photos uploaded without a saved dish. {entries.missingDetails
-            ? 'After the database update, refresh to finish saving.'
-            : 'Name each dish to save it to your fridge.'}</p>
-          <ul className="entries fridge">
-            {pending.map(path => <li key={path} className="magnet">
-              {photos.has(path) ? <img src={photos.get(path)} alt="Unfinished dish upload" /> : <p>Preview unavailable. Refresh to retry.</p>}
-              {!entries.missingDetails && photos.has(path) && <form action={saveCustomDish} className="stack">
-                <input type="hidden" name="existingPhoto" value={path} />
-                <label>Dish name <input name="title" required maxLength={120} /></label>
-                <details><summary>Recipe and notes</summary>
-                  <label>Ingredients, one per line <textarea name="ingredients" maxLength={5000} /></label>
-                  <label>Steps, one per line <textarea name="steps" maxLength={5000} /></label>
-                  <label>Cooking notes <textarea name="note" maxLength={500} /></label>
-                </details>
-                <button>Save to fridge</button>
-              </form>}
+          <p>These photos have no saved dish. {entries.missingDetails
+            ? 'Refresh after the database update to finish saving.'
+            : 'Name a photo to save it as a custom dish.'}</p>
+          {pending.legacy && <p role="status">Install the recovery update to enable discard and pagination.</p>}
+          <ul className="recovery-list">
+            {pending.items.map(({photo_path:path, discarding, possible_copy}) => <li key={path}>
+              {entries.missingDetails || !photos.has(path)
+                ? photos.has(path) ? <img src={photos.get(path)} alt="Unfinished dish upload" /> : <p>Preview unavailable. Refresh to retry.</p>
+                : <DishUploadForm recovery={{ path, url:photos.get(path), discarding, possibleCopy:possible_copy }} canDiscard={!pending.legacy} />}
             </li>)}
           </ul>
+          <nav className="row" aria-label="Unfinished uploads">
+            {pending.cursor && <Link href="/?tab=fridge#unfinished">First uploads</Link>}
+            {pending.next && <Link href={'/?tab=fridge&after=' + encodeURIComponent(pending.next) + '#unfinished'}>More uploads</Link>}
+          </nav>
         </section>}
       </>}
     </main>

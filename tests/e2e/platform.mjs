@@ -55,6 +55,12 @@ export async function platform() {
       }
       if (path === '/auth/v1/user') return send(user);
       if (path === '/auth/v1/logout') return send({});
+      if (path.startsWith('/storage/v1/object/authenticated/player-photos/') ||
+          (req.method === 'GET' && path.startsWith('/storage/v1/object/player-photos/'))) {
+        const image=files.get(path.split('/player-photos/')[1]);
+        res.writeHead(image ? 200 : 404, {'Content-Type':'image/png'});
+        return res.end(image);
+      }
       if (path.startsWith('/storage/v1/object/player-photos/')) {
         const name = path.split('/player-photos/')[1];
         const inserted = await rows("insert into storage.objects(bucket_id,name) values ('player-photos',$1) on conflict do nothing returning id",name);
@@ -93,7 +99,9 @@ export async function platform() {
         return send(req.headers.accept?.includes('vnd.pgrst.object') ? selected[0] : selected);
       }
       const rpc=path.split('/rpc/')[1];
+      if (rpc === 'pending_dish_photos') return send(await rows('select * from pending_dish_photos($1)',body.after_file));
       const calls={
+        reserve_dish_discard:['photo'],
         is_owner:[],pet_shop:[],recipe_progress:[],
         furnish_pet:['piece','operation'],record_check_in:['target_recipe','photo','note'],
         record_custom_dish:['title','photo','note','dish_ingredients','dish_steps']
@@ -108,7 +116,12 @@ export async function platform() {
         }
         const args = calls[rpc];
         const sql='select public.'+rpc+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as result';
-        return send((await rows(sql,...args.map(k=>body[k])))[0].result);
+        const result=(await rows(sql,...args.map(k=>body[k])))[0].result;
+        if (rpc.startsWith('record_') && fixture.loseReceipt) {
+          fixture.loseReceipt=false;
+          return send({code:'TEST',message:'Response interrupted'},500);
+        }
+        return send(result);
       }
       send({message:'Unsupported local fixture route'},404);
     } catch (error) {
