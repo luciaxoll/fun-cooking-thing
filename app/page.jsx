@@ -12,7 +12,14 @@ import { configured, database } from '../lib/supabase';
 const publicRecipeQuery = recipeQuery.replace('source_notes,', '');
 const pageSize = 12;
 
+function publishedRecipes(client, user) {
+  const fields = user ? publicRecipeQuery + ',check_ins(id)' : publicRecipeQuery;
+  const query = client.from('recipes').select(fields).eq('published', true).order('title');
+  return user ? query.eq('check_ins.user_id', user.id).limit(1, { referencedTable: 'check_ins' }) : query;
+}
+
 function Recipe({ recipe, signedIn }) {
+  const completed = recipe.recommended_week && recipe.check_ins?.length > 0;
   const tags = [...recipe.meals, ...recipe.cuisines.map(cuisine => cuisine === 'Other' ? recipe.other_cuisine || 'Other' : cuisine), ...recipe.goals];
   const nutrition = [
     recipe.servings + (recipe.servings === 1 ? ' serving' : ' servings'),
@@ -21,6 +28,7 @@ function Recipe({ recipe, signedIn }) {
   ].filter(Boolean);
   return <article className="recipe">
     <h3>{recipe.title}</h3>
+    {completed && <small>✓ Checked in</small>}
     {recipe.summary && <p>{recipe.summary}</p>}
     <ul className="tags">{tags.map(tag => <li key={tag}>{tag}</li>)}</ul>
     <details>
@@ -29,7 +37,8 @@ function Recipe({ recipe, signedIn }) {
       <h4>Ingredients</h4><ul>{recipe.ingredients.map((line, index) => <li key={index}>{line}</li>)}</ul>
       <h4>Steps</h4><ol>{recipe.steps.map((line, index) => <li key={index}>{line}</li>)}</ol>
       {recipe.source_url ? <a href={recipe.source_url} rel="noreferrer">Recipe source{recipe.source_credit && ' · ' + recipe.source_credit}</a> : recipe.source_credit && <p>{recipe.source_credit}</p>}
-      {signedIn ? <form action={checkIn} className="stack check-in">
+      {completed ? <p>You’ve already checked in this recommendation. You can still cook it and upload your own version.</p>
+      : signedIn ? <form action={checkIn} className="stack check-in">
         <input type="hidden" name="recipe" value={recipe.id} />
         <label>Dish photo <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
         <label>Cooking notes <textarea name="note" maxLength={500} placeholder="What would you try next time?" /></label>
@@ -112,7 +121,7 @@ export default async function Home({ searchParams }) {
   }));
   let recipeResult = empty;
   if (client && tab === 'cook') {
-    let query = client.from('recipes').select(publicRecipeQuery).eq('published', true).order('title');
+    let query = publishedRecipes(client, user);
     for (const [kind, option] of Object.entries(selected)) {
       if (option) query = query.contains(kind, [option]);
     }
@@ -122,7 +131,7 @@ export default async function Home({ searchParams }) {
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
   const week = monday.toISOString().slice(0, 10);
   const weekly = client && tab === 'cook'
-    ? await client.from('recipes').select(publicRecipeQuery).eq('published', true).eq('recommended_week', week).order('title')
+    ? await publishedRecipes(client, user).eq('recommended_week', week)
     : empty;
   const visibleEntries = (entries.data ?? []).slice(0, pageSize);
   const pending = user && tab === 'fridge' && journal === 1 && !entries.error
@@ -148,13 +157,13 @@ export default async function Home({ searchParams }) {
         key={JSON.stringify([user?.id, tab, shop.data?.owned, params.notice])}
         signedIn={Boolean(user)} shopping={tab === 'shop'} shop={shop.data}
         pet={pet.data} asset={assets.data?.find(asset => asset.id === pet.data?.asset_id)}
-        portrait={photos.get(portraitPath)} recipeCount={progress.data}>
+        portrait={photos.get(portraitPath)} dishProgress={progress.data}>
         {pet.data && <PetSettings pet={pet.data} assets={assets.data ?? []} portrait={photos.get(portraitPath)} />}
       </Cottage>}
       {tab === 'cook' && <div className="workspace">
         <section className="card">
           <h2>Upload your own dish</h2>
-          <p className="muted">Earn 5 points for a custom dish or recipe check-in. One dish per day.</p>
+          <p className="muted">Upload as many dishes as you like, including repeats. Each dish earns 5 points.</p>
           {user ? <form action={saveCustomDish} className="stack">
             <label>Dish name <input name="title" required maxLength={120} /></label>
             <label>Ingredients, one per line <textarea name="ingredients" maxLength={5000} /></label>
@@ -166,6 +175,7 @@ export default async function Home({ searchParams }) {
         </section>
         <aside id="recipes" className="card" aria-labelledby="recipes-heading">
           <h2 id="recipes-heading">This week’s recommendations</h2>
+          <p className="muted">Check in each recommended recipe once to earn 5 points.</p>
           {weekly.error ? <p role="alert">Could not load weekly recommendations.</p> :
             !weekly.data?.length && <p>No recommendations this week.</p>}
           {weekly.data?.map(recipe => <Recipe key={recipe.id} recipe={recipe} signedIn={Boolean(user)} />)}
@@ -196,7 +206,7 @@ export default async function Home({ searchParams }) {
           <h3>Unfinished uploads</h3>
           <p>These photos uploaded without a saved dish. {entries.missingDetails
             ? 'After the database update, refresh to finish saving.'
-            : 'Add a name to save a photo as today’s check-in. You can save one dish per day.'}</p>
+            : 'Name each dish to save it to your fridge.'}</p>
           <ul className="entries fridge">
             {pending.map(path => <li key={path} className="magnet">
               {photos.has(path) ? <img src={photos.get(path)} alt="Unfinished dish upload" /> : <p>Preview unavailable. Refresh to retry.</p>}
@@ -208,7 +218,7 @@ export default async function Home({ searchParams }) {
                   <label>Steps, one per line <textarea name="steps" maxLength={5000} /></label>
                   <label>Cooking notes <textarea name="note" maxLength={500} /></label>
                 </details>
-                <button>Save for today</button>
+                <button>Save to fridge</button>
               </form>}
             </li>)}
           </ul>

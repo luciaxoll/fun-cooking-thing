@@ -65,6 +65,13 @@ async function photoPath(client, user, form, kind, returnPath = '/') {
   return path;
 }
 
+function finishDish(result, returnPath) {
+  if (!['saved', 'expanded'].includes(result)) notice(returnPath, 'Could not confirm the save. Check your fridge before retrying.');
+  revalidatePath('/');
+  const message = result === 'expanded' ? 'Dish saved! Your pet’s room expanded.' : 'Your dish is saved to the fridge.';
+  notice('/?tab=fridge', message + ' +5 points!');
+}
+
 export async function checkIn(form) {
   const { client, user } = await session();
   const returnPath = '/?tab=cook';
@@ -75,14 +82,16 @@ export async function checkIn(form) {
     target_recipe: recipe, photo, note: field(form, 'note').slice(0, 500)
   });
   if (error) notice(returnPath, 'Could not confirm the check-in. Check your journal before retrying.');
-  if (data === 'already_checked_in' || data === 'recipe_unavailable') {
+  const rejected = {
+    recipe_already_saved: 'You’ve already checked in this recommendation. Try another recipe or upload your own dish.',
+    recipe_unavailable: 'This recipe is no longer available.',
+    already_checked_in: 'The database needs the unlimited dishes update before you can save another dish.'
+  };
+  if (Object.hasOwn(rejected, data)) {
     await client.storage.from('player-photos').remove([photo]);
-    notice(returnPath, data === 'already_checked_in' ? 'You already checked in today.' : 'This recipe is no longer available.');
+    notice(returnPath, rejected[data]);
   }
-  const messages = { expanded: 'Your dish is saved and your pet room expanded!', saved: 'Your dish is saved.' };
-  if (!Object.hasOwn(messages, data)) notice(returnPath, 'Check your fridge to confirm this dish.');
-  revalidatePath('/');
-  notice('/?tab=fridge', messages[data] + ' +5 points!');
+  finishDish(data, returnPath);
 }
 
 export async function saveCustomDish(form) {
@@ -105,13 +114,11 @@ export async function saveCustomDish(form) {
     dish_steps: lines(field(form, 'steps').slice(0, 5000))
   });
   if (error?.code === 'PGRST202') notice(returnPath, 'The custom dish function is unavailable. The photo uploaded, but the dish was not recorded.');
-  if (error || !['saved', 'already_checked_in'].includes(data)) notice(returnPath, 'Could not confirm the save. Check your fridge before retrying.');
+  if (data === 'photo_already_saved') notice('/?tab=fridge', 'This photo is already saved in your fridge.');
   if (data === 'already_checked_in') {
-    if (!original) await client.storage.from('player-photos').remove([photo]);
-    notice(returnPath, 'You already logged a dish today.');
+    notice('/?tab=fridge', 'The database needs the unlimited dishes update. Finish saving this photo after the update.');
   }
-  revalidatePath('/');
-  notice('/?tab=fridge', 'Your dish is saved to the fridge. +5 points!');
+  finishDish(error ? null : data, returnPath);
 }
 
 export async function furnishPet(form) {

@@ -76,7 +76,7 @@ function ItemDialog({ item, shop, signedIn, asset, close }) {
   </dialog>;
 }
 
-export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait, recipeCount, children }) {
+export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait, dishProgress, children }) {
   const [selection, setSelection] = useState(null);
   const [collection, setCollection] = useState(false);
   const owned = shop?.owned ?? {};
@@ -121,10 +121,10 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
         <Link href="/?tab=shop" className="wood-button">Furniture shop</Link>
         <Link className="cook-button" href={signedIn ? '/?tab=cook' : '/account'}>{signedIn ? 'Add a dish' : 'Sign in to play'}</Link>
         {signedIn && <>
-          {recipeCount != null && <div className="room-progress">
+          {dishProgress != null && <div className="room-progress">
             <strong>{expanded ? 'Room expanded!' : 'Room expansion'}</strong>
-            <progress aria-label="Recipes for room expansion" value={recipeCount} max={3} />
-            <small>{recipeCount} of 3 different recipes</small>
+            <progress aria-label="Different dishes for room expansion" value={dishProgress} max={3} />
+            <small>{dishProgress} of 3 different dishes.{!expanded && ' Your own dishes count too!'}</small>
           </div>}
           {children}
         </>}
