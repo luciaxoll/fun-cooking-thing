@@ -1,7 +1,6 @@
 'use server';
 
-import { customDishWarning, pendingPhotos } from '../lib/fridge.mjs';
-import { dishPath, inspectPhoto } from '../lib/photos.mjs';
+import { inspectPhoto } from '../lib/photos.mjs';
 import { furniture } from '../lib/furniture.mjs';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -47,75 +46,15 @@ export async function signOut() {
   redirect('/');
 }
 
-async function photoPath(client, user, form, kind, returnPath = '/') {
+async function savePortrait(client, user, form) {
   const file = form.get('photo');
   const { error: invalid, extension } = await inspectPhoto(file);
-  if (invalid) notice(returnPath, invalid);
-  const path = kind === 'dishes'
-    ? dishPath(user.id, field(form, 'submissionId'), extension)
-    : user.id + '/portraits/' + randomUUID() + '.' + extension;
-  if (!path) notice(returnPath, 'Refresh the page before uploading.');
-  // Replays of a form share a path. Never overwrite a previous upload.
+  if (invalid) notice('/', invalid);
+  const path = user.id + '/portraits/' + randomUUID() + '.' + extension;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { error } = await client.storage.from('player-photos').upload(path, bytes, { contentType: file.type, upsert: false });
-  if (error) notice(returnPath, 'Could not confirm the upload. Check your fridge before retrying.');
+  if (error) notice('/', 'Could not upload your portrait. Try again.');
   return path;
-}
-
-function finishDish(result, returnPath) {
-  if (!['saved', 'expanded'].includes(result)) notice(returnPath, 'Could not confirm the save. Check your fridge before retrying.');
-  revalidatePath('/');
-  const message = result === 'expanded' ? 'Dish saved! Your pet’s room expanded.' : 'Your dish is saved to the fridge.';
-  notice('/?tab=fridge', message + ' +5 points!');
-}
-
-export async function checkIn(form) {
-  const { client, user } = await session();
-  const returnPath = '/?tab=cook';
-  const recipe = field(form, 'recipe');
-  if (!/^[0-9a-f-]{36}$/i.test(recipe)) notice(returnPath, 'Choose a recipe first.');
-  const photo = await photoPath(client, user, form, 'dishes', returnPath);
-  const { data, error } = await client.rpc('record_check_in', {
-    target_recipe: recipe, photo, note: field(form, 'note').slice(0, 500)
-  });
-  if (error) notice(returnPath, 'Could not confirm the check-in. Check your journal before retrying.');
-  const rejected = {
-    recipe_already_saved: 'You’ve already checked in this recommendation. Try another recipe or upload your own dish.',
-    recipe_unavailable: 'This recipe is no longer available.',
-    already_checked_in: 'The database needs the unlimited dishes update before you can save another dish.'
-  };
-  if (Object.hasOwn(rejected, data)) {
-    await client.storage.from('player-photos').remove([photo]);
-    notice(returnPath, rejected[data]);
-  }
-  finishDish(data, returnPath);
-}
-
-export async function saveCustomDish(form) {
-  const { client, user } = await session();
-  const original = field(form, 'existingPhoto');
-  const returnPath = original ? '/?tab=fridge' : '/?tab=cook';
-  const title = field(form, 'title');
-  if (!title || title.length > 120) notice(returnPath, 'Enter a dish name up to 120 characters.');
-  const warning = await customDishWarning(client, user.id);
-  if (warning) notice(returnPath, warning);
-  if (original && !(await pendingPhotos(client, user.id))?.includes(original)) {
-    notice(returnPath, 'This photo is no longer available for recovery. Refresh the fridge.');
-  }
-  const photo = original || await photoPath(client, user, form, 'dishes', returnPath);
-  const { data, error } = await client.rpc('record_custom_dish', {
-    title,
-    photo,
-    note: field(form, 'note').slice(0, 500),
-    dish_ingredients: lines(field(form, 'ingredients').slice(0, 5000)),
-    dish_steps: lines(field(form, 'steps').slice(0, 5000))
-  });
-  if (error?.code === 'PGRST202') notice(returnPath, 'The custom dish function is unavailable. The photo uploaded, but the dish was not recorded.');
-  if (data === 'photo_already_saved') notice('/?tab=fridge', 'This photo is already saved in your fridge.');
-  if (data === 'already_checked_in') {
-    notice('/?tab=fridge', 'The database needs the unlimited dishes update. Finish saving this photo after the update.');
-  }
-  finishDish(error ? null : data, returnPath);
 }
 
 export async function furnishPet(form) {
@@ -151,7 +90,7 @@ export async function updatePet(form) {
   const change = field(form, 'change');
   if (!['appearance', 'portrait', 'reset'].includes(change)) notice('/', 'Choose a pet change.');
   const { data: pet } = await client.from('pets').select('portrait_path').eq('user_id', user.id).maybeSingle();
-  const portrait = change === 'portrait' ? await photoPath(client, user, form, 'portraits') : null;
+  const portrait = change === 'portrait' ? await savePortrait(client, user, form) : null;
   const { error } = await client.rpc('save_pet', {
     change, appearance: field(form, 'appearance') || null, portrait
   });

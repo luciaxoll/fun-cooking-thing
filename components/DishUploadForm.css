@@ -1,0 +1,70 @@
+.dish-upload { margin-top: 14px; }
+.dish-upload fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.dish-upload legend, .dish-upload input.photo-picker {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; clip-path: inset(50%); overflow: hidden;
+}
+.dish-upload small { font-size: .82rem; font-weight: 400; }
+.dish-upload details { margin: 0; padding: 10px 0; border-block: 1px solid var(--border); }
+.dish-upload details label { margin-top: 8px; }
+.dish-upload :is(button, .photo-tools label) { min-height: 44px; padding: 10px 16px; border-radius: 14px; cursor: pointer; }
+.dish-upload :disabled { cursor: wait; }
+.dish-upload fieldset:disabled, .dish-upload button:disabled { opacity: .72; }
+.photo-well {
+  min-width: 0; text-align: center; background: #faf1df; padding: 14px; border: 1px dashed #b78858;
+  border-radius: 18px; display: grid; gap: 8px;
+}
+.photo-well:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+.photo-well .dish-preview, .recovery-list li > img {
+  display: block; max-width: 100%; width: 100%; height: clamp(140px, 27vh, 240px);
+  object-fit: contain; border-radius: 12px;
+}
+.photo-tools { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.photo-tools label, .photo-tools button {
+  display: inline-flex; align-items: center; justify-content: center; border: 1px solid #bb966e;
+  background: var(--card); color: #654123; box-shadow: 0 2px #bb966e;
+}
+.photo-tools .camera { display: none; }
+@media (any-pointer: coarse) { .photo-tools .camera { display: inline-flex; } }
+.upload-error, .discard-confirm { margin: 0; padding: 12px; border-radius: 12px; background: var(--pink); color: #772a22; }
+.discard-confirm button { margin: 4px; }
+.discard-confirm .discard-button { background: #892e29; border-color: #892e29; }
+.recovery-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 24px; }
+.recovery-list li { min-width: 0; }
+.dish-reward {
+  color: #54391f; width: min(426px,calc(100% - 28px)); max-height: 92dvh; text-align: center;
+  border: 2px solid #aa7442; border-radius: 32px; padding: clamp(16px,4vw,30px);
+  box-shadow: inset 0 0 0 5px #f7daaa,0 8px 0 #9c633b,0 18px 50px #31210d40;
+  background: radial-gradient(circle at 50% 5%,#ffeecc,transparent 45%),#fffaf0;
+}
+.dish-reward::backdrop { background: #29231591; }
+.dish-reward.milestone { background: linear-gradient(#e9e0f6,#fffaf0 54%); }
+.reward-art { position: relative; margin: 0 auto 14px; width: min(215px,75%); }
+.reward-art img {
+  width: 62%; aspect-ratio: 1; object-fit: cover; display: block; transform: rotate(-7deg);
+  border: 6px solid white; border-bottom-width: 16px; box-shadow: 0 4px 9px #67391630; border-radius: 6px;
+}
+.reward-pet {
+  width: 57%; position: absolute; bottom: -2%; right: -3%; aspect-ratio: 1;
+  background: url('/cottage/pieces.webp') 0 0 / 300% 300%; filter: drop-shadow(0 3px 2px #73481547);
+}
+.sparkles { position: absolute; right: 10%; top: -5%; color: #bb6518; font-size: 24px; text-shadow: 34px 23px #9f6996,-165px 60px #f0aa40,-180px 10px #739767; }
+.reward-points { display: inline-block; color: #744006; border-radius: 100px; background: #ffe0a0; padding: 4px 18px; font: bold 1.7rem/1.4 Georgia,serif; }
+.reward-progress { display: grid; justify-items: center; font-size: .9rem; margin: 16px auto; gap: 4px; }
+.reward-progress progress { width: 80%; accent-color: #527445; }
+.dish-reward nav { display: grid; gap: 6px; }
+.dish-reward a { display: block; padding: 10px; border-radius: 14px; font-weight: 600; }
+.dish-reward a:first-child { background: var(--green); color: white; text-decoration: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .reward-pet { animation: reward-hop .65s ease-in-out 2; }
+  .sparkles { animation: twinkle .7s ease-in-out 3 alternate; }
+  .reward-points { animation: reward-pop .45s ease-out; }
+  @keyframes reward-hop { 45% { transform: translateY(-10px) rotate(5deg); } }
+  @keyframes twinkle { to { opacity: .25; transform: translateY(-8px); } }
+  @keyframes reward-pop { from { transform: scale(.72); } 70% { transform: scale(1.09); } }
+}
+/* Global file input styles must not reveal the separate camera picker. */
+.dish-upload input[type=file][hidden] { display: none; }
+@media (max-width: 480px) {
+  .photo-well .dish-preview { height: clamp(120px, 21dvh, 175px); }
+  .dish-upload .photo-tools :is(label,button) { padding-inline: 10px; }
+}

@@ -45,7 +45,19 @@ test('journal keeps one lookahead row and sorts same-day uploads consistently', 
 test('recovery skips completed paths and exact retry copies', async () => {
   const files = ['a','a','b'].map(eTag => ({id:randomUUID(), name:randomUUID()+'.png',metadata:{eTag}}));
   const path = file => 'u/dishes/'+file.name;
-  const client = {storage:{from:()=>({list:()=>({data:files})})},
+  const client = {rpc:()=>({error:{code:'PGRST202'}}),storage:{from:()=>({list:()=>({data:files})})},
     from(){return this},select(){return this},eq(){return this},in:()=>({data:[{photo_path:path(files[0])}]})};
-  assert.deepEqual(await pendingPhotos(client,'u'),[path(files[2])]);
+  assert.deepEqual((await pendingPhotos(client,'u')).items,[{photo_path:path(files[2])}]);
+});
+
+test('pending page uses a bounded cursor and fails closed for foreign paths', async () => {
+  const items = Array.from({length:13},()=>({photo_path:'u/dishes/'+randomUUID()+'.jpg'}));
+  const client = {rpc:(_name,params)=> {
+    assert.equal(params.after_file,'');
+    return {data:items};
+  }};
+  const page = await pendingPhotos(client,'u','../../other');
+  assert.equal(page.items.length,12);
+  assert.equal(page.next,items[11].photo_path.split('/').at(-1));
+  assert.equal(await pendingPhotos(client,'other'),null);
 });
