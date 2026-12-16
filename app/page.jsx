@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { loadFridge, pendingPhotos } from '../lib/fridge.mjs';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -39,6 +40,7 @@ function Recipe({ recipe, signedIn }) {
       {recipe.source_url ? <a href={recipe.source_url} rel="noreferrer">Recipe source{recipe.source_credit && ' · ' + recipe.source_credit}</a> : recipe.source_credit && <p>{recipe.source_credit}</p>}
       {completed ? <p>You’ve already checked in this recommendation. You can still cook it and upload your own version.</p>
       : signedIn ? <form action={checkIn} className="stack check-in">
+        <input type="hidden" name="submissionId" value={randomUUID()} />
         <input type="hidden" name="recipe" value={recipe.id} />
         <label>Dish photo <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
         <label>Cooking notes <textarea name="note" maxLength={500} placeholder="What would you try next time?" /></label>
@@ -165,6 +167,7 @@ export default async function Home({ searchParams }) {
           <h2>Upload your own dish</h2>
           <p className="muted">Upload as many dishes as you like, including repeats. Each dish earns 5 points.</p>
           {user ? <form action={saveCustomDish} className="stack">
+            <input type="hidden" name="submissionId" value={randomUUID()} />
             <label>Dish name <input name="title" required maxLength={120} /></label>
             <label>Ingredients, one per line <textarea name="ingredients" maxLength={5000} /></label>
             <label>Steps, one per line <textarea name="steps" maxLength={5000} /></label>

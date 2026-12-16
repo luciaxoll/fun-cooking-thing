@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { redirect } from 'next/navigation';
 import { configured, database } from '../../../lib/supabase';
 
 export async function GET(request) {
@@ -7,10 +7,10 @@ export async function GET(request) {
   if (code && configured()) {
     const client = await database();
     const { error } = await client.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL('/', url));
+    if (!error) redirect('/');
   }
 
   const account = new URL('/account', url);
   account.searchParams.set('notice', 'Could not finish signing in. If your email is confirmed, sign in with your password. Otherwise, open the link in the browser where you signed up.');
-  return NextResponse.redirect(account);
+  redirect(account.pathname + account.search);
 }
