@@ -1,14 +1,28 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { addAppearance, saveRecipe } from '../actions';
-import { filters, labels, recipeQuery } from '../../lib/catalog';
+import { filters, labels, recipeQuery, recipeDetails, art, difficulties } from '../../lib/catalog';
 import { configured, database } from '../../lib/supabase';
 
-function RecipeEditor({ recipe }) {
+function RecipeEditor({ recipe, enhanced }) {
   return <form action={saveRecipe} className="stack">
     {recipe && <input type="hidden" name="id" value={recipe.id} />}
     <label>Title <input name="title" required maxLength={120} defaultValue={recipe?.title} /></label>
     <label>Recommend for week starting Monday (UTC) <input type="date" name="recommended_week" defaultValue={recipe?.recommended_week ?? ''} /></label>
+    {enhanced && <fieldset>
+      <legend>Recipe card</legend>
+      <div className="row">
+        <label>Illustration<select name="illustration" defaultValue={recipe?.illustration ?? 'pot'}>
+          {Object.entries(art).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select></label>
+        <label>Difficulty<select name="difficulty" defaultValue={recipe?.difficulty ?? ''}>
+          <option value="">Unspecified</option>{difficulties.map(level=><option key={level}>{level}</option>)}
+        </select></label>
+        {['prep','cook'].map(kind=><label key={kind}>Estimated {kind} minutes
+          <input type="number" min="0" max="1440" name={kind+'_minutes'} defaultValue={recipe?.[kind+'_minutes'] ?? ''}/>
+        </label>)}
+      </div>
+    </fieldset>}
     <label>Description <textarea name="summary" defaultValue={recipe?.summary} /></label>
     <label>Ingredients, one per line <textarea name="ingredients" required defaultValue={recipe?.ingredients.join('\n')} /></label>
     <label>Steps, one per line <textarea name="steps" required defaultValue={recipe?.steps.join('\n')} /></label>
@@ -39,7 +53,9 @@ export default async function Owner({ searchParams }) {
   const { data: owner } = await client.rpc('is_owner');
   if (!owner) redirect('/');
   const { notice } = await searchParams;
-  const { data: recipes, error } = await client.from('recipes').select(recipeQuery).order('title');
+  const result = await client.from('recipes').select(recipeQuery+recipeDetails).order('title');
+  const enhanced = !['42703','PGRST204'].includes(result.error?.code);
+  const { data: recipes, error } = enhanced ? result : await client.from('recipes').select(recipeQuery).order('title');
   return <main className="narrow">
     <Link href="/">← Little Kitchen</Link>
     <h1>Owner dashboard</h1>
@@ -48,7 +64,7 @@ export default async function Owner({ searchParams }) {
     <section className="card">
       <h2>Recipe catalog</h2>
       <p>Choose at least one meal, cuisine, and preference for each recipe.</p>
-      <details><summary>Add a recipe</summary><RecipeEditor /></details>
+      <details><summary>Add a recipe</summary><RecipeEditor enhanced={enhanced} /></details>
       {(recipes ?? []).map(recipe => <details key={recipe.id}>
         <summary>{recipe.title} · {recipe.published ? 'Published' : 'Draft'}</summary>
         <details>
@@ -59,7 +75,7 @@ export default async function Owner({ searchParams }) {
           <ul>{recipe.ingredients.map((line, index) => <li key={index}>{line}</li>)}</ul>
           <ol>{recipe.steps.map((line, index) => <li key={index}>{line}</li>)}</ol>
         </details>
-        <RecipeEditor recipe={recipe} />
+        <RecipeEditor enhanced={enhanced} recipe={recipe} />
       </details>)}
     </section>
     <section className="card">

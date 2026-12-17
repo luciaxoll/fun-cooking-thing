@@ -240,7 +240,7 @@ test('pet reacts, wears an earned bow across sessions and celebrates without ext
   await action('Wake up').click();
   await action('Feed').click();
   await expect(capybara).toHaveAttribute('data-mood','excited');
-  await page.getByText('Customize pet').click();
+  await page.getByText('Customize pet',{exact:true}).click();
   await expect(page.getByLabel('3D appearance').locator('option:checked')).toHaveText('Mochi (capybara)');
   await expect(page.getByRole('radio',{name:/Berry bow/})).toBeDisabled();
   const form=await prepare(page,'Sunday soup');
@@ -250,7 +250,7 @@ test('pet reacts, wears an earned bow across sessions and celebrates without ext
   await action('Feed').click();
   await expect(capybara).toHaveAttribute('data-mood','eat');
   await expect(page.locator('.pet-play')).toContainText('Thanks for sharing Sunday soup');
-  await page.getByText('Customize pet').click();
+  await page.getByText('Customize pet',{exact:true}).click();
   await page.getByLabel('Pet name').fill('Peaches');
   await page.getByRole('radio',{name:/Berry bow/}).check();
   await action('Save name and outfit').click();
@@ -270,7 +270,7 @@ test('pet reacts, wears an earned bow across sessions and celebrates without ext
   await expect(page.getByRole('img',{name:'Peaches celebrating'}).locator('.mochi[data-mood=celebrate]')).toHaveAttribute('data-item','bow');
   await expect(page.getByRole('dialog')).toContainText('10 points to spend');
   await page.getByText('Return to my pet').click();
-  await page.getByText('Customize pet').click();
+  await page.getByText('Customize pet',{exact:true}).click();
   await page.getByRole('radio',{name:'No accessory'}).check();
   await action('Save name and outfit').click();
   await expect(capybara).toHaveAttribute('data-item','');
@@ -294,7 +294,7 @@ test('mobile wardrobe and motion preferences work without WebGL',async({page})=>
     };
   });
   await login(page);
-  await page.getByText('Customize pet').click();
+  await page.getByText('Customize pet',{exact:true}).click();
   await expect(page.getByText('3D view unavailable')).toBeVisible();
   await expect(page.locator('.pet-fallback .mochi')).toBeVisible();
   await expect(page.locator('.room-reader .mochi-hop')).toHaveCSS('animation-name','none');
@@ -307,7 +307,7 @@ test('mobile wardrobe and motion preferences work without WebGL',async({page})=>
 test('starter 3D viewer can pause and turn with a drag on WebGL devices',async({page})=>{
   await login(page);
   test.skip(!await page.evaluate(()=>Boolean(document.createElement('canvas').getContext('webgl2'))),'WebGL2 unavailable');
-  await page.getByText('Customize pet').click();
+  await page.getByText('Customize pet',{exact:true}).click();
   const canvas = page.locator('.pet-settings canvas');
   await expect(canvas).toBeVisible();
   await page.getByText('Pause bounce').click();
@@ -391,4 +391,130 @@ test('older project can still log and earn points without progression RPCs',asyn
   await form.getByText('Save to fridge').click();
   await expect(page.getByRole('dialog')).toContainText('5 points to spend');
   expect(await dishCount()).toBe(1);
+  await page.goto('/?tab=fridge');
+  await expect(page.getByText(/Magnet changes stay/)).toBeVisible();
+  await page.getByRole('button',{name:/Tea/}).click();
+  await page.getByRole('button',{name:'Hide magnet'}).click();
+  await page.getByText('Yes, hide magnet').click();
+  await expect(page.getByText('Hidden magnets on this page')).toBeVisible();
+  api.legacy=false;
+  await page.reload();
+  await expect(page.getByText('Hidden magnets (1)')).toBeVisible();
+});
+
+test('tour can be skipped and replayed, and seasonal previews never buy pieces',async({page})=>{
+  await login(page);
+  await page.getByRole('button',{name:'Skip tour'}).click();
+  await page.reload();
+  await page.getByRole('button',{name:'Kitchen tour'}).click();
+  for (const title of ['Cook something you love','Collect five points','Make the cottage yours','more room']) {
+    await page.getByRole('button',{name:'Next',exact:true}).click();
+    await expect(page.locator('.tour h2')).toContainText(title);
+  }
+  await page.getByRole('button',{name:'Finish tour'}).click();
+  await page.getByRole('link',{name:'Shop',exact:true}).click();
+  await expect(page.locator('.bottom-tabs [aria-current]')).toHaveText('Shop');
+  await page.getByRole('button',{name:/Autumn/}).click();
+  await expect(page.locator('.goods li')).toHaveCount(3);
+  await page.getByLabel('Category').selectOption('Decor');
+  await expect(page.locator('.goods li')).toHaveCount(1);
+  await page.getByRole('button',{name:/Mushroom lamp/}).click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toContainText('5 more points');
+  await dialog.getByText('Preview without item').click();
+  await expect(dialog.locator('.piece-lamp')).toHaveCount(0);
+  await dialog.getByText('Preview with item').click();
+  await expect(dialog.locator('.piece-lamp')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.market-heading')).toContainText('0 pts');
+  expect((await api.db.admin.query('select * from pet_furniture')).rowCount).toBe(0);
+});
+
+test('synced hidden magnets survive sessions, legacy import respects restores and filters precede pages',async({page,browser})=>{
+  await login(page);
+  await api.db.admin.query(`insert into check_ins(user_id,recipe_title,cooked_on,photo_path,cuisine_tags)
+    select $1,'Soup '||i,'2026-12-10','soup-'||i,'{thai}' from generate_series(1,13) i`,[api.user.id]);
+  const form=await prepare(page,'Peach tart');
+  await form.getByRole('button',{name:'Save to fridge'}).click();
+  await page.getByText('View my fridge',{exact:true}).click();
+  await page.getByRole('button',{name:/Peach tart/}).click();
+  await page.getByRole('button',{name:'Hide magnet',exact:true}).click();
+  await page.getByText('Yes, hide magnet').click();
+  await expect(page.getByText('Hidden magnets (1)')).toBeVisible();
+  await expect(page.getByRole('button',{name:/Peach tart/})).toHaveCount(0);
+  const other=await browser.newPage({baseURL:new URL(page.url()).origin});
+  try {
+    await login(other);
+    await other.goto('/?tab=fridge&hidden=1');
+    await other.getByRole('button',{name:/Peach tart/}).click();
+    await other.getByText('Restore magnet').click();
+    await expect(other.getByText('No hidden magnets here.')).toBeVisible();
+  } finally { await other.close(); }
+  const ids=(await api.db.admin.query("select id from check_ins where recipe_title in ('Peach tart','Soup 1')")).rows;
+  await page.evaluate(({key,ids})=>localStorage.setItem(key,JSON.stringify(ids.map(r=>r.id))),
+    {key:'little-kitchen:deleted-magnets:'+api.user.id,ids});
+  await page.reload();
+  await expect(page.getByText('Hidden magnets (1)')).toBeVisible();
+  await expect(page.getByRole('button',{name:/Peach tart/})).toBeVisible();
+  await page.getByText('Hidden magnets (1)').click();
+  await page.getByRole('button',{name:/Soup 1\b/}).click();
+  await page.getByText('Restore magnet').click();
+  await expect(page.getByText('No hidden magnets here.')).toBeVisible();
+  await page.getByText('Back to fridge').click();
+  await expect(page.getByText('My magnets',{exact:true})).toBeVisible();
+  await page.getByLabel('Dish name').fill('sOup');
+  await page.getByLabel('Cooked on').fill('2026-12-10');
+  await page.getByLabel('Cuisine').selectOption('thai');
+  await page.getByRole('button',{name:'Search'}).click();
+  await expect(page.getByText('Page 1 of 2 · 13 dishes')).toBeVisible();
+  await page.getByText('Older →').click();
+  await expect(page.locator('.photo-magnet')).toHaveCount(1);
+  await expect(page.getByLabel('Cuisine')).toHaveValue('thai');
+  expect(await dishCount()).toBe(14);
+  await page.goto('/');
+  await expect(page.locator('.point-line')).toContainText('70 pts');
+});
+
+test('recipe search, favorite toggle and pagination work across reloads',async({page})=>{
+  await login(page);
+  await api.db.admin.query(`insert into recipes(title,ingredients,steps,servings,meals,cuisines,goals,published)
+    select 'Pasta '||i,'{Basil}','{Mix}',1,'{Lunch}','{Italian}','{Everyday}',true from generate_series(1,8) i`);
+  await page.goto('/?tab=cook');
+  const pick=page.locator('#recipes > article').first();
+  await expect(pick).toContainText('3 min prep');
+  await expect(pick).toContainText('7 min cook');
+  await pick.getByRole('button',{name:/Favorite Banana/}).click();
+  await expect(pick.locator('.favorite button')).toHaveAttribute('aria-pressed','true');
+  await page.reload();
+  await page.getByText('Browse all recipes').click();
+  await page.getByLabel('Favorites only').check();
+  await page.getByRole('button',{name:'Filter recipes'}).click();
+  const list=page.locator('#browse article');
+  await expect(list).toHaveCount(1);
+  await list.getByRole('button',{name:/Favorite Banana/}).click();
+  await expect(page.getByText(/No favorites match/)).toBeVisible();
+  await page.getByLabel('Favorites only').uncheck();
+  await page.getByLabel('Recipe name').fill('pAsTa');
+  await page.getByRole('button',{name:'Filter recipes'}).click();
+  await expect(list).toHaveCount(6);
+  await page.getByText('Next →').click();
+  await expect(list).toHaveCount(2);
+  await expect(page.getByLabel('Recipe name')).toHaveValue('pAsTa');
+  await list.first().getByText('View recipe').click();
+  await list.first().getByLabel('Basil').check();
+  expect(await dishCount()).toBe(0);
+});
+
+test('all tabs fit phones, tablets and desktop with a long recipe title',async({page})=>{
+  await login(page);
+  await api.db.admin.query("update recipes set title=repeat('Z',120) where recommended_week is not null");
+  for (const tab of ['pet','shop','cook','fridge']) {
+    await page.goto('/?tab='+tab);
+    await expect(page.locator('.bottom-tabs [aria-current]')).toBeVisible();
+    if (tab==='cook') await page.getByText('Browse all recipes').click();
+    for (const width of [320,390,768,1024,1280]) {
+      await page.setViewportSize({width,height:850});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tab+' at '+width).toBe(true);
+    }
+  }
 });

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, useState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { furnishPet } from '../app/actions';
-import { furniture, itemState } from '../lib/furniture.mjs';
+import { furniture, itemState, collections } from '../lib/furniture.mjs';
 import PetViewer from './PetViewer';
 import Mochi from './Mochi';
 import { CookingJournal, Milestones } from './Progress';
@@ -85,6 +85,7 @@ function SubmitPiece({ label }) {
 
 function ItemDialog({ stage, item, shop, signedIn, asset, accessory, close }) {
   const modal = useRef(null);
+  const [compare,setCompare]=useState(false);
   useEffect(() => { modal.current.showModal(); }, []);
   const action = itemState(shop, item.id);
   const price = shop?.prices?.[item.id];
@@ -94,9 +95,11 @@ function ItemDialog({ stage, item, shop, signedIn, asset, accessory, close }) {
       onClick={event => { if (event.target === modal.current) modal.current.close(); }}>
     <div>
       <button type="button" className="cottage-close" aria-label="Close preview" onClick={() => modal.current.close()}>×</button>
-      <Scene stage={stage} item={accessory} owned={owned} preview={item.id} asset={asset} />
+      <Scene stage={stage} item={accessory} owned={{...owned,[item.id]:false}} preview={compare?null:item.id} asset={asset} />
       <div className="piece-details">
         <h2 id="piece-title">{item.name}</h2>
+        <p>{action==='store'?'Owned · In room':action==='place'?'Owned · In storage':item.category}</p>
+        <button className="secondary compare" onClick={()=>setCompare(!compare)}>{compare?'Preview with item':'Preview without item'}</button>
         {!signedIn ? <Link href="/account">Sign in to shop</Link> : !shop ? <p>Shop unavailable. Refresh to try again.</p> :
           action === 'locked' ? <><p>You need {price - shop.points} more points.</p><Link href="/?tab=cook">Cook a dish</Link></> :
             <form action={furnishPet}>
@@ -119,26 +122,54 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
   const count = Object.keys(owned).length;
   const stage = pet?.room_level ?? 1;
   const expanded = stage >= 2;
-  const list = furniture.filter(item => !collection || Object.hasOwn(owned, item.id));
+  const [category,setCategory]=useState('');
+  const [season,setSeason]=useState('');
+  const theme=collections[season];
+  const list=furniture.filter(item=>(!collection || Object.hasOwn(owned,item.id)) &&
+    (!category || item.category===category) && (!theme || theme.pieces.includes(item.id)));
+  function resetFilters() {
+    setCollection(false);
+    setCategory('');
+    setSeason('');
+  }
   return <section className="cottage">
     {signedIn && !shop && <p className="notice" role="alert">Couldn’t load your points or furniture. Refresh to try again.</p>}
     {shopping ? <div className="market">
       <div className="market-heading"><h1>Furniture shop</h1>{signedIn && <Wallet points={shop?.points} />}</div>
       <div className="market-tools">
         <div className="market-filters">
-          <button aria-pressed={!collection} onClick={() => setCollection(false)}>All items</button>
-          {signedIn && <button aria-pressed={collection} onClick={() => setCollection(true)}>My furniture ({count})</button>}
+          <button aria-pressed={!collection && !category && !season} onClick={resetFilters}>All items</button>
+          {signedIn && <button aria-pressed={collection} onClick={() => {resetFilters(); setCollection(true);}}>My furniture ({count})</button>}
         </div>
+        <label>Category
+          <select value={category} onChange={e=>setCategory(e.target.value)}>
+            <option value="">All categories</option>
+            {[...new Set(furniture.map(item=>item.category))].map(cat=><option key={cat}>{cat}</option>)}
+          </select>
+        </label>
         <Link href="/">Back to room</Link>
       </div>
-      {list.length === 0 && shop && <p>Your collection is empty. <button className="market-browse" onClick={() => setCollection(false)}>Browse furniture</button></p>}
+      <section className="seasons" aria-label="Seasonal collections">
+        {Object.entries(collections).map(([key,{title,pieces}])=>
+          <button key={key} data-season={key} aria-pressed={season===key} onClick={()=>{
+            setCategory('');
+            setSeason(season===key?'':key);
+          }}>
+            <Sprite cell={furniture.find(piece=>piece.id===pieces[0]).sprite}/>
+            <span><strong>{key}</strong>{title}
+              {shop && <small>{pieces.filter(id=>Object.hasOwn(owned,id)).length} of {pieces.length} owned</small>}
+            </span>
+          </button>)}
+      </section>
+      <h2 className="goods-title">{theme?.title || (collection?'My furniture':'Cottage essentials')}</h2>
+      {list.length===0 && <p className="empty">No pieces here yet. <button className="market-browse" onClick={resetFilters}>Browse furniture</button></p>}
       <ul className="goods">{list.map(item => {
         const action = itemState(shop, item.id);
         return <li key={item.id}><button onClick={() => setSelection(item)} aria-haspopup="dialog" disabled={signedIn && !shop}>
           <Sprite cell={item.sprite} />
           <strong>{item.name}</strong>
           {action === 'place' || action === 'store'
-            ? <span className="owned-piece">{action === 'store' ? 'In room' : 'In storage'}</span>
+            ? <span className="owned-piece">Owned · {action === 'store' ? 'In room' : 'In storage'}</span>
             : shop ? <><Wallet points={shop.prices[item.id]} /><small>{action === 'buy' ? 'Preview & buy' : (shop.prices[item.id] - shop.points) + ' more pts needed'}</small></> : <small>Preview</small>}
         </button></li>;
       })}</ul>

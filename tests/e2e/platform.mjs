@@ -83,12 +83,19 @@ export async function platform() {
       if (path === '/rest/v1/pets') return send((await rows('select * from pets'))[0]);
       if (path === '/rest/v1/pet_assets') return send(await rows('select * from pet_assets'));
       if (path === '/rest/v1/recipes') {
+        const fields=q.get('select');
+        if (fixture.legacy && fields.includes('illustration')) return send({code:'42703'},400);
         const result=await rows(`select id,title,summary,ingredients,steps,servings,meals,cuisines,goals,
-          to_char(recommended_week,'YYYY-MM-DD') recommended_week,
+          illustration,prep_minutes,cook_minutes,difficulty,to_char(recommended_week,'YYYY-MM-DD') recommended_week,
+          (select coalesce(json_agg(json_build_object('recipe_id',recipe_id)),'[]') from recipe_favorites f where f.recipe_id=r.id) recipe_favorites,
           (select coalesce(json_agg(json_build_object('id',c.id)),'[]') from check_ins c where c.recipe_id=r.id) check_ins
-          from recipes r where published order by title`);
-        return send(result.filter(r=>(!q.has('recommended_week') || q.get('recommended_week')==='eq.'+r.recommended_week)
-          && ['meals','cuisines','goals'].every(k=>!q.has(k)||r[k].some(v=>q.get(k).includes(v)))));
+          from recipes r where published and title ilike $1 order by title,id`,q.get('title')?.slice(6) || '%');
+        const offset=Number(q.get('offset')||0);
+        const hits=result.filter(r=>(!q.has('recommended_week') || q.get('recommended_week')==='eq.'+r.recommended_week)
+          && (!fields.includes('!inner') || r.recipe_favorites.length)
+          && ['meals','cuisines','goals'].every(k=>!q.has(k)||r[k].some(v=>q.get(k).includes(v))));
+        return send(hits.slice(offset,offset+Number(q.get('limit')??1000)).map(r=>
+          fields.includes('recipe_favorites')?r:{...r,recipe_favorites:undefined}));
       }
       if (path === '/rest/v1/check_ins') {
         if (fixture.legacy && q.get('select')?.includes('meal_tags')) return send({code:'42703',message:'Missing tags'},400);
@@ -100,12 +107,14 @@ export async function platform() {
         return send(req.headers.accept?.includes('vnd.pgrst.object') ? selected[0] : selected);
       }
       const rpc=path.split('/rpc/')[1];
-      if (fixture.legacy && ['record_cooking','cooking_progress'].includes(rpc)) {
+      if (fixture.legacy && ['record_cooking','cooking_progress','fridge_page'].includes(rpc)) {
         return send({code:'PGRST202',message:'Function missing'},404);
       }
       if (rpc === 'pending_dish_photos') return send(await rows('select * from pending_dish_photos($1)',body.after_file));
       const calls={
         reserve_dish_discard:['photo'],
+        fridge_page:['term','day_filter','cuisine','hidden_only','page_number'],
+        favorite_recipe:['recipe','liked'],set_magnets:['entries','mode'],
         is_owner:[],pet_shop:[],recipe_progress:[],cooking_progress:[],
         record_cooking:['target_recipe','title','photo','note','dish_ingredients','dish_steps','meal','cuisine'],
         pet_companion:[],style_pet:['pet_name','accessory'],save_pet:['change','appearance','portrait'],
