@@ -11,7 +11,12 @@ test('all level boundaries use dishes and the last rung has no next goal',()=>{
     if (i) assert.equal(milestone(levels,n-1).number,i);
   }
   assert.equal(milestone(levels,155).next,undefined);
-  assert.match(weekLabel('2026-12-28'),/Dec.*Jan/);
+});
+
+test('weekly labels use identical spacing across browsers and UTC date boundaries',()=>{
+  assert.equal(weekLabel('2026-12-14'),'Dec 14 – 20');
+  assert.equal(weekLabel('2026-02-23'),'Feb 23 – Mar 1');
+  assert.equal(weekLabel('2026-12-28'),'Dec 28 – Jan 3');
 });
 
 async function asPlayer(db,id) {
