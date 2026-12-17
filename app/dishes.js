@@ -1,7 +1,7 @@
 'use server';
 
 import { database } from '../lib/supabase';
-import { lines } from '../lib/catalog';
+import { filters, lines } from '../lib/catalog';
 import { customDishWarning } from '../lib/fridge.mjs';
 import { dishPath, inspectPhoto, ownDishPhoto, uuid } from '../lib/photos.mjs';
 
@@ -44,6 +44,11 @@ export async function submitDish(form) {
   const recipe = text(form,'recipe');
   const title = text(form,'title');
   const note = text(form,'note');
+  const meal = text(form,'meal');
+  const cuisine = text(form,'cuisine');
+  if (!recipe && ((meal && !filters.meals.includes(meal)) || cuisine.length > 60 || /[\r\n]/.test(cuisine))) {
+    return { error:'Choose a meal and use up to 60 characters for the cuisine.' };
+  }
   const ingredients = text(form,'ingredients');
   const steps = text(form,'steps');
   let photo = text(form,'existingPhoto');
@@ -68,11 +73,16 @@ export async function submitDish(form) {
       return { error:'Photo upload failed. Check your connection and retry.' };
     }
   }
-  const result = recipe
-    ? await client.rpc('record_check_in',{target_recipe:recipe,photo,note})
-    : await client.rpc('record_custom_dish',{
-      title,photo,note,dish_ingredients:lines(ingredients),dish_steps:lines(steps)
-    });
+  const custom = { title, photo, note, dish_ingredients:lines(ingredients), dish_steps:lines(steps) };
+  const receipt = await client.rpc('record_cooking',{...custom,target_recipe:recipe || null,meal,cuisine});
+  let result = { data:receipt.data?.result, error:receipt.error };
+  // A missing RPC never started a write. Never retry an ambiguous response.
+  if (receipt.error?.code === 'PGRST202') {
+    if (meal || cuisine) return { error:'Meal and cuisine tags need the progression update. Keep this photo and retry after setup.' };
+    result = recipe
+      ? await client.rpc('record_check_in',{target_recipe:recipe,photo,note})
+      : await client.rpc('record_custom_dish',custom);
+  }
   if (result.data === 'recipe_already_saved' || result.data === 'recipe_unavailable') {
     await removeUnused(client,photo);
     return { error:result.data === 'recipe_unavailable' ? 'This recipe is unavailable.' : 'You already checked in this recommendation.' };
@@ -84,9 +94,9 @@ export async function submitDish(form) {
   if (result.error || !['saved','expanded'].includes(result.data)) return { error:uncertain };
 
   // Never turn a confirmed write into a retry if the optional summary is offline.
-  const [shop, progress] = await Promise.allSettled([client.rpc('pet_shop'), client.rpc('recipe_progress')]);
+  const [shop, progress] = await Promise.allSettled([client.rpc('pet_shop'), receipt.data ? null : client.rpc('recipe_progress')]);
   return {
-    saved:true, expanded:result.data === 'expanded',
+    saved:true, expanded:receipt.data?.expanded ?? (result.data === 'expanded'), journey:receipt.data,
     balance:shop.value?.data?.points ?? null, progress:progress.value?.data ?? null
   };
 }

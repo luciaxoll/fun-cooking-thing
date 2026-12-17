@@ -32,7 +32,7 @@ test('filter recipes, save a custom dish, reopen the fridge and buy furniture', 
   await login(page);
   await page.goto('/?tab=cook');
   await page.getByText('Browse all recipes').click();
-  await page.getByLabel('Cuisine').selectOption('Chinese');
+  await page.locator('#recipes').getByLabel('Cuisine').selectOption('Chinese');
   await page.getByRole('button',{name:'Filter recipes'}).click();
   await expect(page).toHaveURL(/cuisines=Chinese/);
   const catalog=page.locator('#recipes > details');
@@ -322,4 +322,73 @@ test('starter 3D viewer can pause and turn with a drag on WebGL devices',async({
   await expect.poll(async()=> (await canvas.screenshot()).equals(before)).toBe(false);
   await page.getByText('Play bounce').click();
   await expect(page.getByText('Pause bounce')).toBeVisible();
+});
+
+test('custom tags earn weekly stamps, repeat dishes level up and furniture does not spend levels',async({page})=>{
+  await login(page);
+  await expect(page.locator('.milestones')).toContainText('Kitchen Beginner');
+  for (let i=1;i<=5;i++) {
+    const form=await prepare(page,'Brunch');
+    if (i===1) {
+      await form.getByText('Meal and cuisine').click();
+      await form.getByLabel('Meal type').selectOption('Breakfast');
+      await form.getByLabel('Dish cuisine').fill('Thai');
+      await form.getByText('Ingredients and steps').click();
+      await form.getByLabel('Ingredients, one per line').fill('Ginger');
+    }
+    await form.getByText('Save to fridge').click();
+    const reward=page.getByRole('dialog');
+    await expect(reward).toContainText('+5 points');
+    if (i===1) await expect(reward).toContainText('Early bird');
+    if (i===5) await expect(reward).toContainText('Level 2 · Home Cook');
+  }
+  await page.getByText('Return to my pet').click();
+  await expect(page.locator('.milestones')).toContainText('1 of 3 different dishes');
+  await expect(page.locator('.stamp-count')).toContainText('4 stamps collected');
+  await page.getByText('Achievements ·').click();
+  await expect(page.locator('.goal-list li').filter({hasText:'Early bird'})).toContainText('Earned');
+  await page.getByText('Cooking levels and room upgrades').click();
+  await expect(page.locator('.journey-ladder')).toContainText('Countryside home');
+  for (const width of [320,390,768,1280]) {
+    await page.setViewportSize({width,height:850});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await page.goto('/?tab=shop');
+  await page.getByRole('button',{name:/Daisy rug/}).click();
+  await page.getByRole('button',{name:'Buy for 5 pts'}).click();
+  await expect(page.locator('.milestones')).toContainText('Home Cook');
+  await expect(page.locator('.point-line')).toContainText('20 pts');
+  await page.getByText('Achievements ·').click();
+  await expect(page.locator('.goal-list li').filter({hasText:'Moving in'})).toContainText('Earned');
+});
+
+test('room decorations and goals stay in sync with saved history and shop preview',async({page})=>{
+  await login(page);
+  await page.setViewportSize({width:1280,height:850});
+  let start=1;
+  for (const [stage,n,title] of [[3,15,'Expanded cottage'],[4,30,'Dream kitchen'],[5,60,'Countryside home']]) {
+    await api.db.admin.query(`insert into check_ins(user_id,recipe_title,photo_path,cooked_on)
+      select $1,'Recipe '||i,'fixture-'||i,current_date from generate_series($2::int,$3::int) i`,[api.user.id,start,n]);
+    start=n+1;
+    await page.reload();
+    await expect(page.locator('.home-rank strong')).toHaveText(title);
+    await expect(page.locator('[data-room="'+stage+'"] .room-decor')).toBeVisible();
+  }
+  await page.getByText('Achievements ·').click();
+  await page.setViewportSize({width:375,height:820});
+  await page.goto('/?tab=shop');
+  await page.getByRole('button',{name:/Daisy rug/}).click();
+  await expect(page.getByRole('dialog').locator('[data-room="5"] .room-decor')).toBeVisible();
+});
+
+test('older project can still log and earn points without progression RPCs',async({page})=>{
+  api.legacy=true;
+  await login(page);
+  await expect(page.locator('.cook-journal')).toHaveCount(0);
+  await expect(page.locator('.room-progress')).toContainText('0 of 3');
+  const form=await prepare(page,'Tea');
+  await expect(form.locator('[name=cuisine]')).toHaveCount(0);
+  await form.getByText('Save to fridge').click();
+  await expect(page.getByRole('dialog')).toContainText('5 points to spend');
+  expect(await dishCount()).toBe(1);
 });

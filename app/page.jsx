@@ -100,16 +100,18 @@ export default async function Home({ searchParams }) {
   const journal = Math.max(1, Math.min(10000, parseInt(params.journal, 10) || 1));
   const skip = (journal - 1) * pageSize;
   const empty = { data: null };
-  const [profile, pet, assets, entries, progress, owner, shop, companion] = user ? await Promise.all([
+  const [profile, pet, assets, entries, owner, shop, companion, journey] = user ? await Promise.all([
     client.from('profiles').select('goal').eq('user_id', user.id).single(),
     client.from('pets').select('name,asset_id,room_level,portrait_path').eq('user_id', user.id).single(),
     client.from('pet_assets').select('id,name,model_url,idle_clip').order('name'),
     tab === 'fridge' ? loadFridge(client, user.id, skip, pageSize) : empty,
-    tab === 'pet' ? client.rpc('recipe_progress') : empty,
     client.rpc('is_owner'),
     tab === 'pet' || tab === 'shop' ? client.rpc('pet_shop') : empty,
-    client.rpc('pet_companion')
+    client.rpc('pet_companion'),
+    tab === 'pet' ? client.rpc('cooking_progress')
+      : tab === 'cook' || tab === 'fridge' ? client.from('check_ins').select('meal_tags,cuisine_tags').eq('user_id',user.id).limit(0) : empty
   ]) : [empty, empty, empty, empty, empty, empty, empty, empty];
+  const progress = user && tab === 'pet' && !journey.data ? await client.rpc('recipe_progress') : empty;
   const selected = Object.fromEntries(Object.entries(filters).map(([kind, options]) => {
     const value = params[kind] ?? (kind === 'goals' ? profile.data?.goal : '');
     return [kind, options.includes(value) ? value : ''];
@@ -132,7 +134,7 @@ export default async function Home({ searchParams }) {
   const pending = user && tab === 'fridge' && journal === 1 && !entries.error
     ? await pendingPhotos(client, user.id, params.after) : { items:[] };
   const asset = assets.data?.find(asset => asset.id === pet.data?.asset_id);
-  const buddy = { name:pet.data?.name ?? 'Mochi', item:companion.data?.equipped ?? '', asset };
+  const buddy = { tagsEnabled:Boolean(journey.data), name:pet.data?.name ?? 'Mochi', item:companion.data?.equipped ?? '', asset };
   const portraitPath = pet.data?.portrait_path;
   const paths = [...(pending?.items ?? []).map(item => item.photo_path), ...visibleEntries.map(entry => entry.photo_path), ...(portraitPath ? [portraitPath] : [])];
   const photos = client ? await signedPhotos(client, paths) : new Map();
@@ -154,7 +156,7 @@ export default async function Home({ searchParams }) {
         key={JSON.stringify([user?.id, tab, shop.data?.owned, params.notice])}
         signedIn={Boolean(user)} shopping={tab === 'shop'} shop={shop.data}
         pet={pet.data} asset={asset} companion={companion.data}
-        portrait={photos.get(portraitPath)} dishProgress={progress.data}>
+        portrait={photos.get(portraitPath)} dishProgress={progress.data} journey={journey.data}>
         {pet.data && <PetSettings companion={companion.data} pet={pet.data} assets={assets.data ?? []} portrait={photos.get(portraitPath)} />}
       </Cottage>}
       {tab === 'cook' && <div className="workspace">

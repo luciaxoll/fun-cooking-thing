@@ -67,3 +67,6 @@
   .photo-well .dish-preview { height: clamp(120px, 21dvh, 175px); }
   .dish-upload .photo-tools :is(label,button) { padding-inline: 10px; }
 }
+
+.fresh-awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.fresh-awards span { background: #ebefd4; color: #355544; padding: 4px 10px; border-radius: 12px; font-size: .84rem; }

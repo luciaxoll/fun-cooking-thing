@@ -164,3 +164,7 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
   .outfits label { font-size: .79rem; }
   .outfits .mochi { max-width: 65px; }
 }
+.room-decor { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; filter:drop-shadow(0 3px 2px #67361944); }
+.room-frame:has(.room-decor) { background:linear-gradient(#ffdb86,#bd7147); }
+.room-frame:has([data-room="4"]) { background:linear-gradient(#ffc281,#c05742); }
+.room-frame:has([data-room="5"]) { background:linear-gradient(#deea95,#749558); border-color:#536334; box-shadow:0 4px #506635,0 12px 24px #71823c36; }
