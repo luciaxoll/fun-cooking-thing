@@ -91,6 +91,7 @@ export async function platform() {
           && ['meals','cuisines','goals'].every(k=>!q.has(k)||r[k].some(v=>q.get(k).includes(v)))));
       }
       if (path === '/rest/v1/check_ins') {
+        if (fixture.legacy && q.get('select')?.includes('meal_tags')) return send({code:'42703',message:'Missing tags'},400);
         const entries=await rows("select *, to_char(cooked_on,'YYYY-MM-DD') as cooked_on from check_ins order by check_ins.cooked_on desc,created_at desc,id desc");
         const filter=q.get('photo_path');
         const list=entries.filter(e=>!filter||filter.includes(e.photo_path));
@@ -99,10 +100,14 @@ export async function platform() {
         return send(req.headers.accept?.includes('vnd.pgrst.object') ? selected[0] : selected);
       }
       const rpc=path.split('/rpc/')[1];
+      if (fixture.legacy && ['record_cooking','cooking_progress'].includes(rpc)) {
+        return send({code:'PGRST202',message:'Function missing'},404);
+      }
       if (rpc === 'pending_dish_photos') return send(await rows('select * from pending_dish_photos($1)',body.after_file));
       const calls={
         reserve_dish_discard:['photo'],
-        is_owner:[],pet_shop:[],recipe_progress:[],
+        is_owner:[],pet_shop:[],recipe_progress:[],cooking_progress:[],
+        record_cooking:['target_recipe','title','photo','note','dish_ingredients','dish_steps','meal','cuisine'],
         pet_companion:[],style_pet:['pet_name','accessory'],save_pet:['change','appearance','portrait'],
         furnish_pet:['piece','operation'],record_check_in:['target_recipe','photo','note'],
         record_custom_dish:['title','photo','note','dish_ingredients','dish_steps']

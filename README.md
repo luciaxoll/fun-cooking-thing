@@ -17,7 +17,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Set up Supabase
 
 1. Open your project's SQL Editor and run [the foundation migration](supabase/migrations/20261205000000_foundation.sql) once. It creates the tables, row-level policies, photo bucket, and three starter recipes.
-   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Finish with [dish recovery](supabase/migrations/20261216000000_dish_recovery.sql) and then [pet companion](supabase/migrations/20261216010000_pet_companion.sql). Skip migrations already applied.
+   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Finish with [dish recovery](supabase/migrations/20261216000000_dish_recovery.sql) then [pet companion](supabase/migrations/20261216010000_pet_companion.sql), then [cooking progress](supabase/migrations/20261217000000_cooking_progress.sql). Skip migrations already applied.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` using your Supabase project settings. Restart the dev server. The app uses the publishable key for requests.
 3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. The default **Confirm sign up** template works with this app. Open the confirmation link in the same browser you used to sign up. With Supabase's built-in sender, use an email that belongs to the project team. Configure custom SMTP before allowing public email sign-ups.
 4. Create your account in the app. Copy its user ID from **Authentication → Users**, then grant owner access in SQL Editor:
@@ -90,7 +90,7 @@ Use a non-root account and Node 24 for the same setup as CI. Run `npm ci`, then
 
 - `npm run lint` runs Biome on the app, tests and configuration.
 - `npm test` runs Node unit tests and applies every migration in filename order
-  to a disposable PostgreSQL cluster on loopback port 55532. It checks player
+  to disposable PostgreSQL clusters on loopback ports 55532 and 55534. It checks player
   creation, RLS, rewards and concurrent submissions and purchases.
 - `npm run build` verifies production compilation.
 - `npm run test:e2e` builds into `.next-e2e` and uses Chromium on port 3410
@@ -158,3 +158,21 @@ a save after Storage upload, retry once and confirm a single entry. With
 a second unfinished upload, cancel discard, then confirm it. Check that
 saved photos are still accessible to their owner. Repeat on a real phone
 with camera permissions and reduced motion enabled.
+
+## Phase 3 · Cooking progress
+
+Open **Pet** to see the next cooking level and room upgrade. Below **Customize pet**, check this week’s stamps, expand **Achievements** for ten lifetime badges, or open **Cooking levels and room upgrades** for all milestones.
+
+- Every successful check-in adds one dish toward your level, including custom repeats and completed photo recoveries. The six thresholds in `lib/progress.mjs` are 0, 5, 15, 30, 50 and 100. Furniture purchases leave that count intact.
+- The room grows at 3, 15, 30 and 60 distinct dishes. The larger cottage gains bunting, a stove and flower boxes in successive stages. Custom names ignore case and surrounding spaces. Catalog dishes count by recipe ID.
+- Optional weekly challenges earn one collectible stamp each. Stamps and badges have no point value. The five points per saved dish and all shop prices stay the same. The seven original furniture pieces complete the collection, including those in storage.
+- Weeks start on Monday in your account timezone. The saved cooking date determines each entry’s week. Changing timezones leaves old dates and awards intact. New cuisine and ingredient challenges use the first week a trimmed, lowercased cuisine or ingredient line appears. Different quantities or spellings can count separately.
+- Add **Meal and cuisine** tags to a custom dish or recovered upload. Catalog dishes inherit their tags and recommendation status when saved. A recipe with several meal types counts toward each listed type. Historical catalog entries use the current recipe metadata at migration time. Older untagged custom entries still earn total, variety, ingredient and cooking-day credit.
+
+### Setup and recovery
+
+Apply [cooking progress](supabase/migrations/20261217000000_cooking_progress.sql) once after the pet companion migration. Test on an isolated copy first. Back up journal, pet and inventory data and allow a quiet window for the transaction to populate new tag columns, update eligible rooms and credit badges and weekly stamps. It takes table locks. No photo changes or point grants are involved. The app falls back to the earlier check-in functions if the new RPC is missing. Only the full migration enables the new progress screens.
+
+The database keys awards by player, period and goal. Only signed-in users can read their own awards. Internal helpers are unavailable to app roles. The server computes counts from saved history. Adjust the goals and room configuration through a new reviewed migration and keep the original three-dish milestone aligned with the save functions. Check the cost of aggregating ingredient history before increasing traffic.
+
+If the migration fails, roll back the transaction. If an app release fails, revert the app and leave the new fields, awards, stages and triggers in place. Older clients may display higher rooms as the starter room. If an award trigger prevents saves, pause writes and back up the affected tables before disabling only the affected credit trigger. After repair, re-enable it and run the migration's award backfill block as administrator in a transaction. Keep earned rows and never replay check-ins to restore progress.

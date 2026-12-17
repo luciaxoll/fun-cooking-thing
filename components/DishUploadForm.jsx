@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { discardUpload, submitDish } from '../app/dishes';
 import { inspectPhoto, photoAccept } from '../lib/photos.mjs';
+import { filters } from '../lib/catalog';
+import { goals, levels, milestone } from '../lib/progress.mjs';
 import Mochi from './Mochi';
 import PetViewer from './PetViewer';
 import './DishUploadForm.css';
@@ -14,7 +16,10 @@ function Celebration({ receipt, preview, name, buddy }) {
   useEffect(() => {
     dialog.current.showModal();
   }, []);
-  const { expanded, balance, progress } = receipt;
+  const { expanded, balance, progress, journey } = receipt;
+  const room = journey && milestone(journey.rooms,journey.different);
+  const level = journey && milestone(levels,journey.total);
+  const levelUp = level && journey.total === level.current.needed;
   return <dialog ref={dialog} className={'dish-reward' + (expanded ? ' milestone' : '')}
     aria-labelledby={heading} onClose={() => window.location.assign('/?tab=fridge')}>
     <div className="reward-art">
@@ -26,9 +31,19 @@ function Celebration({ receipt, preview, name, buddy }) {
       <span className="sparkles" aria-hidden="true">✦</span>
     </div>
     <h2 id={heading}>{expanded ? 'Your room grew!' : 'Nicely cooked!'}</h2>
-    <p>{expanded ? 'Three different dishes unlocked a bigger home for your pet.' : 'Your dish is on the fridge.'}</p>
+    <p>{expanded ? room ? 'Welcome to your ' + room.current.theme + '!' : 'Three different dishes unlocked a bigger home for your pet.' : 'Your dish is on the fridge.'}</p>
     <strong className="reward-points">+5 points</strong>
     <p>{balance == null ? 'Visit your pet to see your balance.' : balance + ' points to spend'}</p>
+    {levelUp && <p><strong>Level {level.number} · {level.current.title}</strong></p>}
+    {journey?.earned?.length > 0 && <p className="fresh-awards">
+      {journey.earned.map(id => goals[id] && <span key={id}>{goals[id][2]} {goals[id][0]} ✓</span>)}
+    </p>}
+    {room && <div className="reward-progress">
+      {room.next ? <>
+        <progress aria-label="Room expansion" value={journey.different} max={room.next.needed}/>
+        <span>{journey.different} of {room.next.needed} dishes · {room.next.theme}</span>
+      </> : <span>All five rooms unlocked</span>}
+    </div>}
     {progress != null && <div className="reward-progress">
       <progress aria-label="Room expansion" value={progress} max={3} />
       <span>{progress} of 3 dishes · {progress === 3 ? 'Room expanded' : 'Room expansion'}</span>
@@ -157,6 +172,15 @@ export default function DishUploadForm({ buddy, recipe, recovery, canDiscard = f
         <label>Dish name <small>Required</small>
           <input name="title" required maxLength={120} placeholder="What did you cook?" />
         </label>
+        {buddy.tagsEnabled && <details>
+          <summary>Meal and cuisine <small>Optional</small></summary>
+          <label>Meal type<select name="meal">
+            <option value="">Choose a meal</option>
+            {filters.meals.map(meal=><option key={meal}>{meal}</option>)}
+          </select></label>
+          <label>Dish cuisine<input name="cuisine" maxLength={60} placeholder="e.g. Thai" /></label>
+          <small>These tags count toward badges and weekly challenges.</small>
+        </details>}
         <details>
           <summary>Ingredients and steps <small>Optional</small></summary>
           <label>Ingredients, one per line<textarea name="ingredients" maxLength={5000} /></label>

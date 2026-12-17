@@ -7,6 +7,8 @@ import { furnishPet } from '../app/actions';
 import { furniture, itemState } from '../lib/furniture.mjs';
 import PetViewer from './PetViewer';
 import Mochi from './Mochi';
+import { CookingJournal, Milestones } from './Progress';
+import RoomDecor from './RoomDecor';
 import './Cottage.css';
 
 function Sprite({ cell }) {
@@ -18,8 +20,9 @@ function Wallet({ points }) {
   return <span className="pet-wallet"><Sprite cell={8} />{points ?? '—'} pts</span>;
 }
 
-function Scene({ name, owned, preview, asset, onSelect, item, mood, greet, message }) {
-  return <div className="cottage-scene">
+function Scene({ stage=1, name, owned, preview, asset, onSelect, item, mood, greet, message }) {
+  return <div className="cottage-scene" data-room={stage}>
+    <RoomDecor stage={stage}/>
     <div className="sun-dust" aria-hidden="true"><i/><i/><i/><i/><i/></div>
     {furniture.map(item => {
       const { id, name, sprite, x, y, width } = item;
@@ -38,7 +41,7 @@ function Scene({ name, owned, preview, asset, onSelect, item, mood, greet, messa
   </div>;
 }
 
-function PetRoom({ name, owned, asset, companion, onSelect }) {
+function PetRoom({ stage, name, owned, asset, companion, onSelect }) {
   const [reaction, react] = useState(null);
   const latest = companion?.latest;
   const sleeping = reaction?.mood === 'sleep';
@@ -57,7 +60,7 @@ function PetRoom({ name, owned, asset, companion, onSelect }) {
   }
   return <div className="pet-room">
     <div className="room-frame">
-      <Scene name={name} owned={owned} asset={asset} onSelect={onSelect} item={companion?.equipped}
+      <Scene stage={stage} name={name} owned={owned} asset={asset} onSelect={onSelect} item={companion?.equipped}
         mood={reaction?.mood} message={reaction?.line} greet={greet}/>
     </div>
     <div className="pet-play">
@@ -80,7 +83,7 @@ function SubmitPiece({ label }) {
   return <button className="wood-button" disabled={pending}>{pending ? 'Saving…' : label}</button>;
 }
 
-function ItemDialog({ item, shop, signedIn, asset, accessory, close }) {
+function ItemDialog({ stage, item, shop, signedIn, asset, accessory, close }) {
   const modal = useRef(null);
   useEffect(() => { modal.current.showModal(); }, []);
   const action = itemState(shop, item.id);
@@ -91,7 +94,7 @@ function ItemDialog({ item, shop, signedIn, asset, accessory, close }) {
       onClick={event => { if (event.target === modal.current) modal.current.close(); }}>
     <div>
       <button type="button" className="cottage-close" aria-label="Close preview" onClick={() => modal.current.close()}>×</button>
-      <Scene item={accessory} owned={owned} preview={item.id} asset={asset} />
+      <Scene stage={stage} item={accessory} owned={owned} preview={item.id} asset={asset} />
       <div className="piece-details">
         <h2 id="piece-title">{item.name}</h2>
         {!signedIn ? <Link href="/account">Sign in to shop</Link> : !shop ? <p>Shop unavailable. Refresh to try again.</p> :
@@ -108,13 +111,14 @@ function ItemDialog({ item, shop, signedIn, asset, accessory, close }) {
   </dialog>;
 }
 
-export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait, dishProgress, companion, children }) {
+export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait, dishProgress, companion, journey, children }) {
   const [selection, setSelection] = useState(null);
   const [collection, setCollection] = useState(false);
   const owned = shop?.owned ?? {};
   const name = pet?.name ?? 'Mochi';
   const count = Object.keys(owned).length;
-  const expanded = pet?.room_level === 2;
+  const stage = pet?.room_level ?? 1;
+  const expanded = stage >= 2;
   const list = furniture.filter(item => !collection || Object.hasOwn(owned, item.id));
   return <section className="cottage">
     {signedIn && !shop && <p className="notice" role="alert">Couldn’t load your points or furniture. Refresh to try again.</p>}
@@ -140,7 +144,7 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
       })}</ul>
       <p className="market-help">{signedIn ? 'Earn 5 points per dish. Tap any piece to preview it in your room.' : <Link href="/account">Sign in to earn points and shop for furniture.</Link>}</p>
     </div> : <div className={'room-layout' + (expanded ? ' larger' : '')}>
-      <PetRoom key={companion?.latest} name={name} owned={owned} onSelect={setSelection} asset={asset} companion={companion}/>
+      <PetRoom stage={stage} key={companion?.latest} name={name} owned={owned} onSelect={setSelection} asset={asset} companion={companion}/>
       <aside className="room-journal">
         <div className="room-name">
           {portrait && <img src={portrait} alt="Your pet portrait" />}
@@ -151,7 +155,7 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
         <Link href="/?tab=shop" className="wood-button">Furniture shop</Link>
         <Link className="cook-button" href={signedIn ? '/?tab=cook' : '/account'}>{signedIn ? 'Add a dish' : 'Sign in to play'}</Link>
         {signedIn && <>
-          {dishProgress != null && <div className="room-progress">
+          {journey ? <Milestones journey={journey}/> : dishProgress != null && <div className="room-progress">
             <strong>{expanded ? 'Room expanded!' : 'Room expansion'}</strong>
             <progress aria-label="Different dishes for room expansion" value={dishProgress} max={3} />
             <small>{dishProgress} of 3 different dishes.{!expanded && ' Your own dishes count too!'}</small>
@@ -159,7 +163,8 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
         </>}
       </aside>
       {signedIn && children}
+      {journey && <CookingJournal journey={journey}/>}
     </div>}
-    {selection && <ItemDialog accessory={companion?.equipped} item={selection} signedIn={signedIn} shop={shop} asset={asset} close={() => setSelection(null)} />}
+    {selection && <ItemDialog stage={stage} accessory={companion?.equipped} item={selection} signedIn={signedIn} shop={shop} asset={asset} close={() => setSelection(null)} />}
   </section>;
 }

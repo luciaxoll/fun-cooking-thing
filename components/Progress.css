@@ -1,0 +1,48 @@
+.milestones strong,.cook-journal small { display:block; }
+.milestones strong { font: bold 1.2rem/1.25 Georgia,serif; color:var(--walnut); }
+.cook-rank,.week-heading { display:flex; align-items:center; gap:12px; }
+.rank-medal {
+  display:grid; place-items:center; border:2px solid #a66824; color:#713b16; flex:none;
+  border-radius:50%; width:42px; height:42px; font:bold 1.4rem Georgia,serif;
+  background:linear-gradient(#ffeeb1,#ffc55c); box-shadow:inset 0 0 0 3px #ffefae,0 3px #cc8c44;
+}
+.home-rank { margin-top:16px; }
+.home-rank progress { accent-color:#986047; }
+.cook-journal {
+  grid-column:1/-1; border:1px solid #d7b887; border-radius:22px; box-shadow:0 4px #ebd3ae;
+  padding:clamp(16px,2.6vw,30px); margin-top:16px; background:#fffdf5;
+}
+.week-heading { justify-content:space-between; flex-wrap:wrap; margin-bottom:10px; }
+.week-heading small { font-weight:650; color:#486346; }
+.week-heading h2 { color:var(--walnut); margin:4px 0 0; font-size:clamp(1.5rem,3vw,1.9rem); }
+.stamp-count { color:#744222; background:#ffebbe; padding:6px 13px; border-radius:16px; font-size:.92rem; font-weight:650; }
+.cook-journal p { font-size:.94rem; color:#66482d; }
+.cook-journal details { border-top:1px dashed #d8ba89; margin:12px 0 0; }
+.cook-journal summary { padding:14px 0 4px; }
+.goal-list { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:18px 0; padding:0; list-style:none; }
+.goal-list li {
+  padding:14px 9px; display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center;
+  border-radius:16px; background:#fbf3e6; border:1px solid #ecdbbd; overflow-wrap:anywhere;
+}
+.goal-list li[data-earned=true] { background:#edf4dd; border-color:#c3d4ae; }
+.goal-list strong { color:#5e4028; line-height:1.2; }
+.goal-list small { margin-top:4px; line-height:1.38; }
+.goal-icon {
+  display:grid; place-items:center; width:52px; height:52px; border-radius:50%;
+  border:2px dashed #d3b58a; font-size:1.55rem; background:#fffaf1;
+}
+[data-earned=true] .goal-icon { background:#fff4bb; border:3px double #af772f; transform:rotate(-9deg); }
+.goal-result { margin-top:auto; font-weight:bold; font-size:.86rem; color:#365b36; }
+.journey-ladder { display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:14px 0; }
+.journey-ladder p { display:flex; justify-content:space-between; padding:5px; border-bottom:1px solid #efdfc0; margin:0; }
+@media(max-width:940px) {
+  .goal-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .goal-list li { flex-direction:row; text-align:left; padding:10px; }
+  .goal-icon { width:38px; height:38px; font-size:1.2rem; flex:none; }
+  .goal-result { margin:auto 0 auto auto; flex:none; }
+}
+@media(max-width:690px) {
+  .goal-list,.journey-ladder { grid-template-columns:1fr; }
+  .goal-list { gap:6px; }
+  .goal-result { width:66px; text-align:center; overflow-wrap:normal; font-size:.8rem; }
+}
