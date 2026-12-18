@@ -168,3 +168,38 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
 .room-frame:has(.room-decor) { background:linear-gradient(#ffdb86,#bd7147); }
 .room-frame:has([data-room="4"]) { background:linear-gradient(#ffc281,#c05742); }
 .room-frame:has([data-room="5"]) { background:linear-gradient(#deea95,#749558); border-color:#536334; box-shadow:0 4px #506635,0 12px 24px #71823c36; }
+
+.market-tools label { display:flex; align-items:center; gap:8px; font-size:.94rem; }
+.market-tools select { width:auto; }
+.market-filters { flex-wrap:wrap; }
+.seasons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.seasons button {
+  background:var(--surface); border:1px solid #77542b44; padding:10px 6px;
+  border-radius:16px; color:#4e3729; text-align:left; font-size:.85rem; line-height:1.35;
+  display:flex; align-items:center; gap:5px; overflow-wrap:anywhere;
+}
+.seasons .cottage-sprite { width:32%; flex:none; }
+.seasons strong { display:block; font:bold 1.13rem Georgia,serif; margin-bottom:3px; }
+.seasons small { display:block; color:#58483c; font-size:.8rem; margin-top:4px; }
+.seasons [data-season=Spring] { --surface:var(--pink); }
+.seasons [data-season=Summer] { --surface:var(--sage); }
+.seasons [data-season=Autumn] { --surface:var(--peach); }
+.seasons [data-season=Winter] { --surface:var(--lavender); }
+.seasons [aria-pressed=true] { border-color:var(--green); box-shadow:inset 0 0 0 2px var(--green); }
+.goods-title { font-size:1.45rem; margin:26px 0 16px; }
+.market { background:linear-gradient(145deg,#fffdf5,#fcf0dc); }
+.market-heading { padding-bottom:14px; border-bottom:1px dashed #ddbf95; }
+.market-tools { margin:12px 0 18px; }
+.goods button { background:linear-gradient(transparent 0 59%,#fffdf5 59%),repeating-linear-gradient(3deg,#f7e8ce 0 3px,#f9ebd3 4px 9px); }
+.goods .owned-piece { padding:5px; font-size:.86rem; }
+.compare { margin-bottom:12px; }
+.cottage-dialog .piece-details p { margin:8px 0; }
+@media(max-width:800px) {
+  .seasons { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:410px) {
+  .seasons button { flex-direction:column; text-align:center; }
+  .seasons .cottage-sprite { width:48px; }
+  .market-tools label { flex-wrap:wrap; }
+  .goods .pet-wallet { font-size:.82rem; }
+}

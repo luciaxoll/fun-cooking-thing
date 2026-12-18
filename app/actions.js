@@ -5,7 +5,7 @@ import { furniture } from '../lib/furniture.mjs';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { filters, lines } from '../lib/catalog';
+import { filters, lines, art, difficulties } from '../lib/catalog';
 import { database } from '../lib/supabase';
 
 function notice(path, message) {
@@ -139,6 +139,14 @@ export async function saveRecipe(form) {
     recommended_week: field(form, 'recommended_week') || null,
     published: form.get('mode') === 'publish'
   };
+  if (form.has('illustration')) {
+    const illustration = field(form,'illustration');
+    const difficulty = field(form,'difficulty') || null;
+    if (!Object.hasOwn(art,illustration) || (difficulty && !difficulties.includes(difficulty))) {
+      notice('/owner','Choose a recipe illustration and difficulty.');
+    }
+    Object.assign(recipe, { illustration, difficulty, prep_minutes:number('prep_minutes'), cook_minutes:number('cook_minutes') });
+  }
   const query = client.from('recipes');
   const { error } = await (id ? query.update(recipe).eq('id', id) : query.insert(recipe)).select('id').single();
   notice('/owner', error ? 'Could not save the recipe. Check the required fields and numeric values.' : 'Recipe saved.');
