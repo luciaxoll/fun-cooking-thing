@@ -88,7 +88,7 @@ export default async function Home({ searchParams }) {
       {user && tab !== 'fridge' && [profile, pet, assets, progress].some(result => result.error) && <p className="notice" role="alert">Some player data could not be loaded. Refresh to retry.</p>}
       {tab==='pet' && user && pet.data && <Tour key={user.id} userId={user.id} name={pet.data.name} item={buddy.item} first={shop.data?.dishes===0}/>}
       {(tab === 'pet' || tab === 'shop') && <Cottage
-        key={JSON.stringify([user?.id, tab, shop.data?.owned, params.notice])}
+        key={JSON.stringify([user?.id, tab, shop.data?.owned, shop.data?.variants, params.notice])}
         signedIn={Boolean(user)} shopping={tab === 'shop'} shop={shop.data}
         pet={pet.data} asset={asset} companion={companion.data}
         portrait={photos.get(portraitPath)} dishProgress={progress.data} journey={journey.data}>

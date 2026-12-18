@@ -518,3 +518,57 @@ test('all tabs fit phones, tablets and desktop with a long recipe title',async({
     }
   }
 });
+
+test('mobile furniture colors persist across storage, sessions and expansion', async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  const seed = async (from,to)=>api.db.admin.query(`insert into check_ins(user_id,recipe_title,photo_path,cooked_on)
+    select $1,'Meal '||i,'finish-'||i,current_date from generate_series($2::int,$3::int) i`,[api.user.id,from,to]);
+  await seed(1,1);
+  await login(page);
+  const button = name=>page.getByRole('button',{name});
+  const room = page.locator('.piece-rug');
+  const paint = room.locator('canvas');
+  await page.goto('/?tab=shop');
+  await page.getByLabel('Category').selectOption('Decor');
+  await expect(page.locator('.goods li')).toHaveCount(2);
+  await button(/Daisy rug/).click();
+  await button('Blueberry blue').click();
+  await expect(paint).toBeVisible();
+  const preview = await paint.evaluate(c=>c.toDataURL());
+  await button('Buy for 5 pts').click();
+  await expect(button('Manage Daisy rug')).toBeVisible();
+  await expect(paint).toBeVisible();
+  expect(await paint.evaluate(c=>c.toDataURL())).toBe(preview);
+  await room.press('Enter');
+  await button('Put away').click();
+  await expect(page.getByRole('status')).toContainText('put away');
+  await page.goto('/?tab=shop');
+  await button(/My furniture/).click();
+  await button(/Spring.*1 of 3 owned/).click();
+  await expect(page.locator('.goods li')).toHaveCount(1);
+  await button(/Daisy rug/).click();
+  await expect(button('Blueberry blue')).toHaveAttribute('aria-pressed','true');
+  await button('Original').click();
+  await button('Cancel').click();
+  await expect(button('Blueberry blue')).toHaveAttribute('aria-pressed','true');
+  await button('Strawberry pink').click();
+  await button('Save color').click();
+  await expect(page.getByRole('status')).toContainText('color saved');
+  await page.reload();
+  await button(/Daisy rug.*In storage/).click();
+  await expect(button('Strawberry pink')).toHaveAttribute('aria-pressed','true');
+  await button('Place in room').click();
+  await expect(room.locator('[data-variant=rose] canvas')).toBeVisible();
+  await seed(2,15);
+  await page.goto('/account');
+  await button('Sign out').click();
+  await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+  await login(page);
+  await expect(page.locator('[data-room="3"] .piece-rug [data-variant=rose] canvas')).toBeVisible();
+  await room.press('Enter');
+  await button('Original').click();
+  await button('Save color').click();
+  await expect(page.getByRole('status')).toContainText('color saved');
+  await expect(button('Manage Daisy rug')).toBeVisible();
+  await expect(paint).toHaveCount(0);
+});

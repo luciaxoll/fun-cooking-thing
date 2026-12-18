@@ -17,7 +17,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Set up Supabase
 
 1. Open your project's SQL Editor and run [the foundation migration](supabase/migrations/20261205000000_foundation.sql) once. It creates the tables, row-level policies, photo bucket, and three starter recipes.
-   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Finish with [dish recovery](supabase/migrations/20261216000000_dish_recovery.sql) then [pet companion](supabase/migrations/20261216010000_pet_companion.sql), then [cooking progress](supabase/migrations/20261217000000_cooking_progress.sql) and [cottage library](supabase/migrations/20261217010000_cottage_library.sql). Skip migrations already applied.
+   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Finish with [dish recovery](supabase/migrations/20261216000000_dish_recovery.sql) then [pet companion](supabase/migrations/20261216010000_pet_companion.sql), then [cooking progress](supabase/migrations/20261217000000_cooking_progress.sql) and [cottage library](supabase/migrations/20261217010000_cottage_library.sql). Follow with [furniture appearances](supabase/migrations/20261218000000_furniture_appearances.sql). Skip migrations already applied.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` using your Supabase project settings. Restart the dev server. The app uses the publishable key for requests.
 3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. The default **Confirm sign up** template works with this app. Open the confirmation link in the same browser you used to sign up. With Supabase's built-in sender, use an email that belongs to the project team. Configure custom SMTP before allowing public email sign-ups.
 4. Create your account in the app. Copy its user ID from **Authentication → Users**, then grant owner access in SQL Editor:
@@ -194,3 +194,61 @@ The first fridge visit on each browser imports old hidden magnet IDs for the sig
 Roll back a failed transaction before retrying. For an app rollback, keep the added schema and preferences, and switch to the last compatible app. An old client only knows browser-local hidden IDs and can temporarily show hidden dishes. Preserve the online settings for the upgraded client. Never delete journal rows, photos, or points to undo visibility changes.
 
 For a manual check, use two test players and two browsers. Hide a magnet, refresh the second browser, restore it and confirm the original point balance. Verify isolation with the other player. Try recipe favorites, filters and pagination, compare a chair with and without the preview, and test skip and replay on a narrow phone.
+
+## Phase 5 — Furniture colors
+
+Each of the seven pieces has its original artwork and three alternate finishes.
+Open **Shop**, choose a piece and tap a swatch to preview it. Buy it once at
+the usual price. Open **My furniture** or tap a placed piece to change its
+color for free. **Save color** keeps it in its current spot or in storage.
+**Cancel** resets the preview. Choose **Original** and save to restore the
+painted version. Close the preview to discard changes. Place or put away a
+piece when there are no pending color changes.
+
+### Installation and rollback
+
+Apply [the Phase 5 migration](supabase/migrations/20261218000000_furniture_appearances.sql)
+once after Phase 4. Check migration history, back up inventory and functions,
+test on an isolated copy and get approval before live changes. Allow a short
+maintenance window for the inventory table lock. Existing and legacy purchases
+default to original. Without this migration the signed-in shop keeps the
+original artwork and purchase controls and omits the swatches.
+
+The migration keeps the original balance and price function as a private
+helper. The public pet_shop result adds a variants map keyed by item ID.
+The authenticated style_furniture function validates the piece and finish,
+then buys via furnish_pet or locks the same player profile to update an owned
+row. A failed purchase never sets a color. Concurrent saves serialize and the
+last successful save wins. Placement still uses furnish_pet. No new inventory
+rows, stamps or points are generated by recoloring.
+
+For rollback, redeploy Phase 4 and leave the additive data in place.
+The old app ignores the extra response field. If database rollback is needed,
+first back up selected finishes. In a reviewed transaction drop the new
+style_furniture(text,text,text) and pet_shop() wrappers, rename base_pet_shop()
+back to pet_shop(), and grant execution to authenticated again. Keep the
+variant column with its default to preserve choices. Before re-enabling the
+feature use a follow-up migration accounting for the retained column.
+
+### Adding content
+
+1. In lib/furniture.mjs define a palette with a stable key, display name,
+   main color and accent in six-digit hex. Add its key to the piece's
+   finishes call. Keys are scoped to each item. Use only the original for
+   fixed artwork. For custom combinations the materials map can override
+   individual named regions.
+2. Publish supported item and finish pairs in a new migration replacing
+   style_furniture with the updated allowlist. Keep authorization and locks.
+   Add any future protected unlock checks there. Run npm test to check
+   catalog compatibility and npm run test:e2e for the mobile purchase flow.
+3. For a new base piece, add artwork, a unique ID, description, category,
+   free placement coordinates and size, and a price in the database's
+   base_pet_shop function. Add collection membership only where intended.
+   Before enabling an eighth item, constrain the historical seven-piece
+   goal in cooking progress to the original IDs and retain earned awards.
+4. FurnitureSprite uses a private canvas per recolored instance. The painted
+   sheet stays immutable. lib/furniture-art.mjs maps normalized coordinates
+   and hue to named regions and retains light, texture and alpha. Check masks
+   if the source art changes. Preview, cards and cottage share this renderer.
+   A future model renderer can use the same selected materials map without
+   changing inventory. The existing Three.js pet uses its own materials.
