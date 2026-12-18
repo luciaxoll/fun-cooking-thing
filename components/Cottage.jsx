@@ -4,33 +4,30 @@ import Link from 'next/link';
 import { useRef, useState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { furnishPet } from '../app/actions';
-import { furniture, itemState, collections } from '../lib/furniture.mjs';
+import { furniture, itemState, collections, appearance } from '../lib/furniture.mjs';
 import PetViewer from './PetViewer';
 import Mochi from './Mochi';
 import { CookingJournal, Milestones } from './Progress';
 import RoomDecor from './RoomDecor';
 import './Cottage.css';
 
-function Sprite({ cell }) {
-  return <span aria-hidden="true" className="cottage-sprite"
-    style={{ backgroundPosition: (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 50 + '%' }} />;
-}
+import FurnitureSprite, { Sprite } from './FurnitureSprite';
 
 function Wallet({ points }) {
   return <span className="pet-wallet"><Sprite cell={8} />{points ?? '—'} pts</span>;
 }
 
-function Scene({ stage=1, name, owned, preview, asset, onSelect, item, mood, greet, message }) {
+function Scene({ stage=1, name, variants, owned, preview, asset, onSelect, item, mood, greet, message }) {
   return <div className="cottage-scene" data-room={stage}>
     <RoomDecor stage={stage}/>
     <div className="sun-dust" aria-hidden="true"><i/><i/><i/><i/><i/></div>
     {furniture.map(item => {
-      const { id, name, sprite, x, y, width } = item;
+      const { id, name, x, y, width } = item;
       if (!owned[id] && id !== preview) return null;
       const style = { left: x + '%', top: y + '%', width: width + '%', zIndex: id === 'rug' ? 1 : Math.round(y) };
       return onSelect
-        ? <button key={id} className={'furnishing piece-' + id} style={style} aria-label={'Manage ' + name} onClick={() => onSelect(item)}><Sprite cell={sprite} /></button>
-        : <span key={id} className={'furnishing piece-' + id} style={style}><Sprite cell={sprite} /></span>;
+        ? <button key={id} className={'furnishing piece-' + id} style={style} aria-label={'Manage ' + name} onClick={() => onSelect(item)}><FurnitureSprite piece={item} variant={variants?.[id]} /></button>
+        : <span key={id} className={'furnishing piece-' + id} style={style}><FurnitureSprite piece={item} variant={variants?.[id]} /></span>;
     })}
     {asset?.model_url && onSelect ? <div className="room-model">
       <PetViewer asset={asset} embedded mood={mood} item={item} onTap={greet} />
@@ -41,7 +38,7 @@ function Scene({ stage=1, name, owned, preview, asset, onSelect, item, mood, gre
   </div>;
 }
 
-function PetRoom({ stage, name, owned, asset, companion, onSelect }) {
+function PetRoom({ stage, name, variants, owned, asset, companion, onSelect }) {
   const [reaction, react] = useState(null);
   const latest = companion?.latest;
   const sleeping = reaction?.mood === 'sleep';
@@ -60,7 +57,7 @@ function PetRoom({ stage, name, owned, asset, companion, onSelect }) {
   }
   return <div className="pet-room">
     <div className="room-frame">
-      <Scene stage={stage} name={name} owned={owned} asset={asset} onSelect={onSelect} item={companion?.equipped}
+      <Scene stage={stage} name={name} variants={variants} owned={owned} asset={asset} onSelect={onSelect} item={companion?.equipped}
         mood={reaction?.mood} message={reaction?.line} greet={greet}/>
     </div>
     <div className="pet-play">
@@ -83,31 +80,47 @@ function SubmitPiece({ label }) {
   return <button className="wood-button" disabled={pending}>{pending ? 'Saving…' : label}</button>;
 }
 
-function ItemDialog({ stage, item, shop, signedIn, asset, accessory, close }) {
+function ItemDialog({ shopping, stage, item, shop, signedIn, asset, accessory, close }) {
   const modal = useRef(null);
   const [compare,setCompare]=useState(false);
   useEffect(() => { modal.current.showModal(); }, []);
   const action = itemState(shop, item.id);
   const price = shop?.prices?.[item.id];
   const owned = shop?.owned ?? {};
-  const labels = { buy: 'Buy for ' + price + ' pts', place: 'Place in room', store: 'Put away' };
+  const saved = appearance(item, shop?.variants?.[item.id]);
+  const [finish, setFinish] = useState(saved);
+  const editing = Object.hasOwn(owned,item.id) && finish !== saved;
+  const labels = { style: 'Save color', buy: 'Buy for ' + price + ' pts', place: 'Place in room', store: 'Put away' };
   return <dialog ref={modal} className="cottage-dialog" aria-labelledby="piece-title" onClose={close}
       onClick={event => { if (event.target === modal.current) modal.current.close(); }}>
     <div>
       <button type="button" className="cottage-close" aria-label="Close preview" onClick={() => modal.current.close()}>×</button>
-      <Scene stage={stage} item={accessory} owned={{...owned,[item.id]:false}} preview={compare?null:item.id} asset={asset} />
+      <Scene stage={stage} variants={{...shop?.variants,[item.id]:finish.id}} item={accessory} owned={{...owned,[item.id]:false}} preview={compare?null:item.id} asset={asset} />
       <div className="piece-details">
         <h2 id="piece-title">{item.name}</h2>
         <p>{action==='store'?'Owned · In room':action==='place'?'Owned · In storage':item.category}</p>
+        <p>{item.description}</p>
+        {item.variants.length > 1 && (!signedIn || shop?.variants) &&
+          <fieldset className="finish-picker">
+            <legend>{finish.name} · Free colors</legend>
+            {item.variants.map(v => <button type="button" key={v.id} aria-label={v.name}
+              title={v.name} aria-pressed={finish === v} style={{'--swatch':v.color}}
+              onClick={() => { setFinish(v); setCompare(false); }}>
+              {finish === v && <span aria-hidden="true">✓</span>}
+            </button>)}
+          </fieldset>}
         <button className="secondary compare" onClick={()=>setCompare(!compare)}>{compare?'Preview with item':'Preview without item'}</button>
         {!signedIn ? <Link href="/account">Sign in to shop</Link> : !shop ? <p>Shop unavailable. Refresh to try again.</p> :
           action === 'locked' ? <><p>You need {price - shop.points} more points.</p><Link href="/?tab=cook">Cook a dish</Link></> :
             <form action={furnishPet}>
-              <p>{action === 'buy' ? 'You’ll have ' + (shop.points - price) + ' points left.' :
+              <p>{editing ? 'Your piece will stay where it is.' : action === 'buy' ? 'You’ll have ' + (shop.points - price) + ' points left.' :
                 action === 'store' ? 'Keep it in your collection to use again anytime.' : 'You already own this piece. Placing it is free.'}</p>
               <input type="hidden" name="piece" value={item.id} />
-              <input type="hidden" name="operation" value={action} />
-              <SubmitPiece label={labels[action]} />
+              <input type="hidden" name="operation" value={editing ? 'style' : action} />
+              <input type="hidden" name="finish" value={finish.id}/>
+              {shopping && <input type="hidden" name="shop" value="1"/>}
+              <SubmitPiece label={labels[editing ? 'style' : action]} />
+              {editing && <button type="button" className="secondary" onClick={()=>setFinish(saved)}>Cancel</button>}
             </form>}
       </div>
     </div>
@@ -166,7 +179,7 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
       <ul className="goods">{list.map(item => {
         const action = itemState(shop, item.id);
         return <li key={item.id}><button onClick={() => setSelection(item)} aria-haspopup="dialog" disabled={signedIn && !shop}>
-          <Sprite cell={item.sprite} />
+          <FurnitureSprite piece={item} variant={shop?.variants?.[item.id]} />
           <strong>{item.name}</strong>
           {action === 'place' || action === 'store'
             ? <span className="owned-piece">Owned · {action === 'store' ? 'In room' : 'In storage'}</span>
@@ -175,7 +188,7 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
       })}</ul>
       <p className="market-help">{signedIn ? 'Earn 5 points per dish. Tap any piece to preview it in your room.' : <Link href="/account">Sign in to earn points and shop for furniture.</Link>}</p>
     </div> : <div className={'room-layout' + (expanded ? ' larger' : '')}>
-      <PetRoom stage={stage} key={companion?.latest} name={name} owned={owned} onSelect={setSelection} asset={asset} companion={companion}/>
+      <PetRoom stage={stage} key={companion?.latest} name={name} variants={shop?.variants} owned={owned} onSelect={setSelection} asset={asset} companion={companion}/>
       <aside className="room-journal">
         <div className="room-name">
           {portrait && <img src={portrait} alt="Your pet portrait" />}
@@ -196,6 +209,6 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
       {signedIn && children}
       {journey && <CookingJournal journey={journey}/>}
     </div>}
-    {selection && <ItemDialog stage={stage} accessory={companion?.equipped} item={selection} signedIn={signedIn} shop={shop} asset={asset} close={() => setSelection(null)} />}
+    {selection && <ItemDialog shopping={shopping} stage={stage} accessory={companion?.equipped} item={selection} signedIn={signedIn} shop={shop} asset={asset} close={() => setSelection(null)} />}
   </section>;
 }

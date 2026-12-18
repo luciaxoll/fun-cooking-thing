@@ -61,10 +61,17 @@ export async function furnishPet(form) {
   const { client } = await session();
   const item = furniture.find(entry => entry.id === field(form, 'piece'));
   const operation = field(form, 'operation');
-  if (!item || !['buy', 'place', 'store'].includes(operation)) notice('/?tab=shop', 'Choose a furniture item.');
-  const { data, error } = await client.rpc('furnish_pet', { piece: item.id, operation });
+  if (!item || !['buy', 'place', 'store', 'style'].includes(operation)) notice('/?tab=shop', 'Choose a furniture item.');
+  const finish = field(form, 'finish') || 'original';
+  if (!item.variants.some(v => v.id === finish)) notice('/?tab=shop', 'Choose an available color.');
+  const args = { piece: item.id, operation };
+  const { data, error } = operation === 'style' || (operation === 'buy' && finish !== 'original')
+    ? await client.rpc('style_furniture', { ...args, finish })
+    : await client.rpc('furnish_pet', args);
   if (error) notice('/?tab=shop', 'Could not confirm that change. Check your collection before trying again.');
   revalidatePath('/');
+  if (data === 'styled') notice(form.get('shop') ? '/?tab=shop' : '/', item.name + ' color saved.');
+  if (data === 'invalid') notice('/?tab=shop', 'That color is unavailable. Choose another.');
   if (data === 'insufficient') notice('/?tab=shop', 'You need more points for that item.');
   if (data === 'owned') notice('/?tab=shop', 'You already own that item.');
   if (data === 'unowned') notice('/?tab=shop', 'Buy this item before placing it.');
