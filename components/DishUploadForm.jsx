@@ -8,7 +8,19 @@ import { filters } from '../lib/catalog';
 import { goals, levels, milestone } from '../lib/progress.mjs';
 import Mochi from './Mochi';
 import PetViewer from './PetViewer';
+import RoomScene from './RoomScene';
+import { rooms } from '../lib/rooms.mjs';
 import './DishUploadForm.css';
+
+function RoomReveal({ stage, furnishings, buddy }) {
+  return <div className="room-reveal">
+    {[stage-1,stage].map(level=><figure key={level}>
+      <RoomScene stage={level} {...furnishings} item={buddy.item} asset={buddy.asset}/>
+      <figcaption>{level===stage?'Now':'Before'}</figcaption>
+    </figure>)}
+    <p>{rooms[stage].feature}</p>
+  </div>;
+}
 
 function Celebration({ receipt, preview, name, buddy }) {
   const dialog = useRef(null);
@@ -32,6 +44,7 @@ function Celebration({ receipt, preview, name, buddy }) {
     </div>
     <h2 id={heading}>{expanded ? 'Your room grew!' : 'Nicely cooked!'}</h2>
     <p>{expanded ? room ? 'Welcome to your ' + room.current.theme + '!' : 'Three different dishes unlocked a bigger home for your pet.' : 'Your dish is on the fridge.'}</p>
+    {expanded && <RoomReveal stage={room?.current.stage ?? 2} furnishings={receipt.furnishings} buddy={buddy}/>}
     <strong className="reward-points">+5 points</strong>
     <p>{balance == null ? 'Visit your pet to see your balance.' : balance + ' points to spend'}</p>
     {levelUp && <p><strong>Level {level.number} · {level.current.title}</strong></p>}
@@ -49,8 +62,9 @@ function Celebration({ receipt, preview, name, buddy }) {
       <span>{progress} of 3 dishes · {progress === 3 ? 'Room expanded' : 'Room expansion'}</span>
     </div>}
     <nav aria-label="After cooking">
+      {expanded && <a href="/">Return to my pet</a>}
       <a href="/?tab=fridge">View my fridge</a>
-      <a href="/">Return to my pet</a>
+      {!expanded && <a href="/">Return to my pet</a>}
       <a href="/?tab=cook">Add another dish</a>
     </nav>
   </dialog>;

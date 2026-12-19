@@ -97,6 +97,7 @@ export async function submitDish(form) {
   const [shop, progress] = await Promise.allSettled([client.rpc('pet_shop'), receipt.data ? null : client.rpc('recipe_progress')]);
   return {
     saved:true, expanded:receipt.data?.expanded ?? (result.data === 'expanded'), journey:receipt.data,
+    furnishings:{ owned:shop.value?.data?.owned, variants:shop.value?.data?.variants },
     balance:shop.value?.data?.points ?? null, progress:progress.value?.data ?? null
   };
 }

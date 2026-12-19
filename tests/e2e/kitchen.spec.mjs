@@ -152,6 +152,9 @@ test('recommended recipe, repeat custom dish and third distinct dish celebration
     }
   }
   await expect(reward).toContainText('Your room grew!');
+  await expect(reward.locator('.room-reveal [data-room="1"]')).toBeVisible();
+  await expect(reward.locator('.room-reveal [data-room="2"]')).toBeVisible();
+  await expect(reward).toContainText('Cozy cottage');
   await expect(reward).toContainText('20 points to spend');
   await reward.getByText('Return to my pet').click();
   await expect(page.getByText('Room expanded!')).toBeVisible();
@@ -271,10 +274,10 @@ test('pet reacts, wears an earned bow across sessions and celebrates without ext
   await expect(page.getByRole('dialog')).toContainText('10 points to spend');
   await page.getByText('Return to my pet').click();
   await page.getByText('Customize pet',{exact:true}).click();
-  await page.getByRole('radio',{name:'No accessory'}).check();
+  await page.getByRole('radio',{name:'No headwear'}).check();
   await action('Save name and outfit').click();
   await expect(capybara).toHaveAttribute('data-item','');
-  await expect(page.getByRole('radio',{name:'No accessory'})).toBeChecked();
+  await expect(page.getByRole('radio',{name:'No headwear'})).toBeChecked();
   await action('Save appearance').click();
   await expect(page.getByText('Pet appearance saved.')).toBeVisible();
   await page.reload();
@@ -402,7 +405,7 @@ test('older project can still log and earn points without progression RPCs',asyn
   await expect(page.getByText('Hidden magnets (1)')).toBeVisible();
 });
 
-test('tour can be skipped and replayed, and seasonal previews never buy pieces',async({page})=>{
+test('tour can be skipped and replayed, and shop previews never buy pieces',async({page})=>{
   await login(page);
   await page.getByRole('button',{name:'Skip tour'}).click();
   await page.reload();
@@ -414,10 +417,9 @@ test('tour can be skipped and replayed, and seasonal previews never buy pieces',
   await page.getByRole('button',{name:'Finish tour'}).click();
   await page.getByRole('link',{name:'Shop',exact:true}).click();
   await expect(page.locator('.bottom-tabs [aria-current]')).toHaveText('Shop');
-  await page.getByRole('button',{name:/Autumn/}).click();
-  await expect(page.locator('.goods li')).toHaveCount(3);
-  await page.getByLabel('Category').selectOption('Decor');
-  await expect(page.locator('.goods li')).toHaveCount(1);
+  await expect(page.locator('.market-filters button')).toHaveCount(2);
+  await expect(page.locator('.market select,.seasons')).toHaveCount(0);
+  await expect(page.locator('.goods li')).toHaveCount(15);
   await page.getByRole('button',{name:/Mushroom lamp/}).click();
   const dialog=page.getByRole('dialog');
   await expect(dialog).toContainText('5 more points');
@@ -529,8 +531,7 @@ test('mobile furniture colors persist across storage, sessions and expansion', a
   const room = page.locator('.piece-rug');
   const paint = room.locator('canvas');
   await page.goto('/?tab=shop');
-  await page.getByLabel('Category').selectOption('Decor');
-  await expect(page.locator('.goods li')).toHaveCount(2);
+  await expect(page.locator('.goods li')).toHaveCount(15);
   await button(/Daisy rug/).click();
   await button('Blueberry blue').click();
   await expect(paint).toBeVisible();
@@ -544,7 +545,6 @@ test('mobile furniture colors persist across storage, sessions and expansion', a
   await expect(page.getByRole('status')).toContainText('put away');
   await page.goto('/?tab=shop');
   await button(/My furniture/).click();
-  await button(/Spring.*1 of 3 owned/).click();
   await expect(page.locator('.goods li')).toHaveCount(1);
   await button(/Daisy rug/).click();
   await expect(button('Blueberry blue')).toHaveAttribute('aria-pressed','true');
@@ -571,4 +571,261 @@ test('mobile furniture colors persist across storage, sessions and expansion', a
   await expect(page.getByRole('status')).toContainText('color saved');
   await expect(button('Manage Daisy rug')).toBeVisible();
   await expect(paint).toHaveCount(0);
+});
+
+// Compare the upper part of each rendered room at a common resolution.
+// This excludes the pet and most furniture and ignores native pixel density.
+async function architecture(page, png) {
+  return page.evaluate(async encoded=>{
+    const img=new Image();
+    img.src='data:image/png;base64,'+encoded;
+    await img.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=64;
+    canvas.height=20;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img,0,0,img.width,img.height*.4,0,0,64,20);
+    return Array.from(ctx.getImageData(0,0,64,20).data);
+  },png.toString('base64'));
+}
+
+for (const furnished of [false,true]) {
+  test('room portraits '+(furnished?'furnished':'empty'), async({page},info)=>{
+    test.setTimeout(120000);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const {admin}=api.db;
+    const {id}=api.user;
+    const kind=furnished?'furnished':'empty';
+    const sizes=[['desktop',1366,960],['tablet',820,1080],['mobile',375,812]];
+    const names=['Starter nook','Cozy cottage','Expanded cottage','Dream kitchen','Countryside home'];
+    const thresholds=[0,3,15,30,60];
+    const buyer=await api.db.connect();
+    await buyer.query('set role authenticated');
+    await buyer.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
+    const prefix=id+'/dishes/stage-';
+    await admin.query(`insert into storage.objects(bucket_id,name)
+      select 'player-photos',$1||i from generate_series(1,60) i`,[prefix]);
+    // Repeated custom dishes fund a full collection without unlocking room two.
+    if(furnished){
+      await admin.query(`insert into check_ins(user_id,recipe_title,photo_path,cooked_on)
+        select $1,'Meal 1','repeat-'||i,current_date from generate_series(1,20) i`,[id]);
+      for(const [piece,color] of Object.entries({chair:'rose',lamp:'sage',tree:'blue',table:'rose',rug:'blue',shelf:'cream',bed:'sage'})){
+        const result=await buyer.query("select style_furniture($1,'buy',$2) as status",[piece,color]);
+        expect(result.rows[0].status).toBe('bought');
+      }
+    }
+    await login(page);
+    // Hold exposure constant across machines and times of day. Lighting is tested separately.
+    await page.getByLabel('Room light').selectOption('day');
+    let start=furnished?2:1;
+    const scene=page.locator('.room-frame .cottage-scene');
+    const signature=target=>target.evaluate(el=>[el.dataset.room,el.querySelector('.room-decor img').getAttribute('src'),
+      ...Array.from(el.querySelectorAll('.furnishing,.room-reader'),v=>[v.style.cssText,v.querySelector('[data-variant]')?.dataset.variant])]);
+    const backgrounds=new Map();
+    for(const [i,n] of thresholds.entries()){
+      if(n){
+        // Stage two is awarded by the dish RPC. Direct inserts skip that step.
+        for(;start<n;start++){
+          const result=await buyer.query("select record_cooking(null,$1,$2,'','{}','{}','','') as receipt",['Meal '+start,prefix+start]);
+          expect(result.rows[0].receipt.expanded).toBe(false);
+        }
+        const form=await prepare(page,'Meal '+start++);
+        await form.getByRole('button',{name:'Save to fridge'}).click();
+        const reward=page.getByRole('dialog');
+        await expect(reward).toContainText(names[i]);
+        await expect(reward.locator('.room-reveal [data-room="'+i+'"]')).toBeVisible();
+        await expect(reward.locator('.room-reveal [data-room="'+(i+1)+'"]')).toBeVisible();
+        await expect(reward.locator('.room-reveal figure').last()).toHaveCSS('animation-name','none');
+        if(furnished) await expect(reward.locator('.room-reveal canvas:visible')).toHaveCount(14);
+        await reward.screenshot({path:info.outputPath('upgrade-'+kind+'-'+(i+1)+'.png')});
+        await reward.getByText('Return to my pet').click();
+        await expect(page.locator('.point-line')).toContainText(((n+(furnished?19:0))*5-(furnished?80:0))+' pts');
+
+      }
+      const stored=(await admin.query('select room_level from pets where user_id=$1',[id])).rows[0].room_level;
+      expect(stored).toBe(i+1);
+      await expect(scene).toHaveAttribute('data-room',String(stored));
+      await expect(scene).toHaveAttribute('data-light','day');
+      await expect(page.locator('.home-rank strong')).toHaveText(names[i]);
+      await expect(scene.locator('.furnishing')).toHaveCount(furnished?7:0);
+      if(furnished) await expect(scene.locator('[data-variant] canvas:visible')).toHaveCount(7);
+      const layout=await signature(scene);
+
+      if(i<4){
+        await page.getByText('Preview future rooms').click();
+        await expect(page.locator('.future-room .cottage-scene')).toHaveAttribute('data-room',String(stored+1));
+        await expect(page.locator('.future-room')).toContainText(names[i+1]);
+        await page.getByText('Preview future rooms').click();
+      }
+      for(const [device,width,height] of sizes){
+        await page.setViewportSize({width,height});
+        await page.mouse.move(0,0);
+        await scene.evaluate(el=>Promise.all([...el.querySelectorAll('img')].map(img=>img.decode())));
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        const collisions=await scene.evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          const slots=[...el.querySelectorAll('.furnishing,.room-reader')].map(node=>{
+            const {x,y,width,height}=node.getBoundingClientRect();
+            const rug=node.classList.contains('piece-rug');
+            return {name:node.className,rug,x,w:width,y:y+(rug?height*.27:0),h:height*(rug ? .46 : 1)};
+          });
+          return slots.filter((a,k)=>a.x<box.x-1||a.x+a.w>box.right+1||a.y+a.h>box.bottom+1||
+            slots.slice(k+1).some(b=>!(a.rug&&b.name==='room-reader') &&
+              Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1 &&
+              Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1)).map(s=>s.name);
+        });
+        expect(collisions).toEqual([]);
+        const png=await scene.screenshot({path:info.outputPath(device+'-'+kind+'-'+stored+'.png'),animations:'disabled'});
+        const pixels=await architecture(page,png);
+        const earlier=backgrounds.get(device) ?? [];
+        for(const other of earlier){
+          const changed=pixels.filter((v,k)=>Math.abs(v-other[k])>28).length;
+          expect(changed/pixels.length).toBeGreaterThan(.12);
+        }
+        earlier.push(pixels);
+        backgrounds.set(device,earlier);
+      }
+      await page.goto('/?tab=shop');
+      await page.getByRole('button',{name:/Daisy rug/}).click();
+      if(!furnished) await page.getByText('Preview without item').click();
+      const preview=page.getByRole('dialog').locator('.cottage-scene');
+      expect(await signature(preview)).toEqual(layout);
+      if(furnished) await expect(preview.locator('canvas:visible')).toHaveCount(7);
+      await preview.screenshot({path:info.outputPath('shop-'+kind+'-'+stored+'.png')});
+    }
+
+    await page.goto('/account');
+    await page.getByRole('button',{name:'Sign out'}).click();
+    await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+    await login(page);
+    await page.reload();
+    await expect(scene).toHaveAttribute('data-room','5');
+    await expect(scene.locator('.furnishing')).toHaveCount(furnished?7:0);
+    if(furnished) await expect(scene.locator('.piece-chair [data-variant=rose] canvas')).toBeVisible();
+    expect((await page.goto('/room-preview')).status()).toBe(404);
+  });
+}
+
+test('unified shop preview, swap and restore a colored chair on mobile',async({page},info)=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await api.db.admin.query(`insert into check_ins(user_id,recipe_title,photo_path,cooked_on)
+    select $1,'Tea','tea-'||i,current_date from generate_series(1,6) i`,[api.user.id]);
+  await login(page);
+  const button=name=>page.getByRole('button',{name});
+  await page.goto('/?tab=shop');
+  await expect(page.locator('.goods li')).toHaveCount(15);
+  await expect(button('New arrivals')).toHaveCount(0);
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const image=new Image();
+    image.onload=()=>resolve(true);
+    image.onerror=reject;
+    image.src='/cottage/collection.webp';
+  }));
+  await page.setViewportSize({width:1366,height:1900});
+  await page.locator('.market').screenshot({path:info.outputPath('shop.png')});
+  await page.setViewportSize({width:375,height:812});
+  await button('All items').click();
+  await button(/Moss armchair/).click();
+  await button('Strawberry pink').click();
+  await button('Buy for 15 pts').click();
+  await expect(button('Manage Moss armchair')).toBeVisible();
+  await page.goto('/?tab=shop');
+  await button(/Rocking chair/).click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toContainText('put Moss armchair in storage');
+  await expect(dialog.locator('.piece-chair')).toHaveCount(0);
+  await button('Preview without item').click();
+  await expect(dialog.locator('.piece-chair [data-variant=rose]')).toBeVisible();
+  await button('Blueberry blue').click();
+  await expect(dialog.locator('.piece-rocker canvas')).toBeVisible();
+  await dialog.screenshot({path:info.outputPath('swap.png')});
+  await button('Buy for 15 pts').click();
+  await expect(page.locator('.room-frame .piece-rocker [data-variant=blue]')).toBeVisible();
+  await expect(page.locator('.point-line')).toContainText('0 pts');
+  await page.goto('/?tab=shop');
+  await button(/My furniture/).click();
+  await button(/Moss armchair.*In storage/).click();
+  await button('Place in room').click();
+  await expect(page.locator('.room-frame .piece-chair [data-variant=rose]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.room-frame .piece-rocker')).toHaveCount(0);
+  await expect(page.locator('.point-line')).toContainText('0 pts');
+});
+
+test('layered outfit, manual activities and light persist without extra rewards',async({page},info)=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await api.db.admin.query(`insert into check_ins(user_id,recipe_title,photo_path,cooked_on)
+    select $1,'Meal '||i,'wardrobe-'||i,current_date from generate_series(1,60) i`,[api.user.id]);
+  const c=await api.db.connect();
+  await c.query('set role authenticated');
+  await c.query("select set_config('request.jwt.claim.sub',$1,false)",[api.user.id]);
+  for (const id of ['chair','lamp','bed','sunflowers','table','aquarium','rug'])
+    await c.query("select furnish_pet($1,'buy')",[id]);
+  await login(page);
+  const button=name=>page.getByRole('button',{name});
+  const scene=page.locator('.room-frame .cottage-scene');
+  await page.getByText('Customize pet',{exact:true}).click();
+  await expect(page.locator('.wardrobe legend')).toContainText('18 of 18');
+  await page.getByRole('radio',{name:/Strawberry cap/}).check();
+  for(const [tab,item] of [['Eyewear',/Round glasses/],['Clothing',/Chef apron/],['Neckwear',/Velvet bow tie/]]){
+    await button(tab).click();
+    await page.getByRole('radio',{name:item}).check();
+  }
+  await button('Save name and outfit').click();
+  const pet=scene.locator('.mochi');
+  await expect(pet).toHaveAttribute('data-item','glasses apron strawberry bowtie');
+  await page.setViewportSize({width:1366,height:1200});
+  await button(/Headwear/).click();
+  await page.locator('.dressing-room').screenshot({path:info.outputPath('wardrobe.png')});
+  await page.reload();
+  await expect(pet).toHaveAttribute('data-item','glasses apron strawberry bowtie');
+  await expect(page.getByLabel('Auto play')).toHaveCount(0);
+  const lighting=page.getByLabel('Room light');
+  const exposures=[];
+  for(const mode of ['day','sunset','night']){
+    await lighting.selectOption(mode);
+    await expect(scene).toHaveAttribute('data-light',mode);
+    const capture=await scene.screenshot({path:info.outputPath(mode+'.png'),animations:'disabled'});
+    exposures.push(await architecture(page,capture));
+  }
+  const [day,sunset,night]=exposures;
+  expect(day.filter((v,i)=>Math.abs(v-sunset[i])>10).length).toBeGreaterThan(day.length*.1);
+  expect(day.filter((v,i)=>v-night[i]>30).length).toBeGreaterThan(day.length*.25);
+  await page.reload();
+  await expect(scene).toHaveAttribute('data-light','night');
+  await lighting.selectOption('day');
+  await page.setViewportSize({width:375,height:812});
+  for(const id of ['read','rest','tea','water','cook','fish','garden','window']){
+    await button(id==='read'?'Play together':'Next activity').click();
+    await expect(scene).toHaveAttribute('data-activity',id);
+    await scene.screenshot({path:info.outputPath(id+'.png')});
+  }
+  await button(/^Pet$/).click();
+  await expect(pet).toHaveAttribute('data-mood','happy');
+  await expect(scene).not.toHaveAttribute('data-activity',/./);
+  await expect(page.locator('.point-line')).toContainText('205 pts');
+  expect(await dishCount()).toBe(60);
+  await page.getByText('Customize pet',{exact:true}).click();
+  await button('Clear outfit').click();
+  await button('Save name and outfit').click();
+  await expect(pet).toHaveAttribute('data-item','');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('automatic activity returns home, pauses for naps and can be turned off',async({page})=>{
+  await page.clock.install();
+  await login(page);
+  const scene=page.locator('.room-frame .cottage-scene');
+  await expect(page.getByLabel('Auto play')).toBeChecked();
+  await page.clock.fastForward(21000);
+  await expect(scene).toHaveAttribute('data-activity','window');
+  await page.clock.fastForward(11000);
+  await expect(scene).not.toHaveAttribute('data-activity',/./);
+  await page.getByRole('button',{name:'Nap'}).click();
+  await page.clock.fastForward(31000);
+  await expect(scene.locator('.mochi')).toHaveAttribute('data-mood','sleep');
+  await page.getByLabel('Auto play').uncheck();
+  await page.getByRole('button',{name:'Wake up'}).click();
+  await page.clock.fastForward(35000);
+  await expect(scene).not.toHaveAttribute('data-activity',/./);
 });
