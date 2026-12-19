@@ -37,7 +37,6 @@
   background: radial-gradient(circle at 50% 5%,#ffeecc,transparent 45%),#fffaf0;
 }
 .dish-reward::backdrop { background: #29231591; }
-.dish-reward.milestone { background: linear-gradient(#e9e0f6,#fffaf0 54%); }
 .reward-art { position: relative; margin: 0 auto 14px; width: min(215px,75%); }
 .reward-art img {
   width: 62%; aspect-ratio: 1; object-fit: cover; display: block; transform: rotate(-7deg);
@@ -70,3 +69,15 @@
 
 .fresh-awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
 .fresh-awards span { background: #ebefd4; color: #355544; padding: 4px 10px; border-radius: 12px; font-size: .84rem; }
+
+.dish-reward.milestone { width:min(590px,94vw); background:linear-gradient(#fff1ce,#fffaf0 65%); }
+.milestone .reward-art { width:100px; }
+.room-reveal { display:grid; grid-template-columns:2fr 3fr; gap:10px; align-items:end; margin:12px auto; }
+.room-reveal figure { margin:0; min-width:0; }
+.room-reveal .cottage-scene { border-radius:12px; border:2px solid #aa7442; }
+.room-reveal figcaption { font-size:.85rem; color:var(--green); font-weight:700; }
+.room-reveal p { grid-column:1/-1; margin:0; }
+@media (prefers-reduced-motion:no-preference) {
+  .room-reveal figure:last-of-type { animation:room-unfold .65s ease-out both; }
+  @keyframes room-unfold { from { opacity:0; transform:translateY(8px) scale(.86); } }
+}

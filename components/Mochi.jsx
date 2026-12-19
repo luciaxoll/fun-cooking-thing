@@ -1,10 +1,7 @@
 import { useId } from 'react';
 import './Mochi.css';
 
-export const accessories = {
-  bow: 'Berry bow', scarf: 'Mint scarf', chef: 'Chef hat',
-  glasses: 'Round glasses', bag: 'Honey bag', winter: 'Snow cap'
-};
+import { layers } from '../lib/outfit.mjs';
 
 function Headwear({ item }) {
   switch (item) {
@@ -18,10 +15,47 @@ function Headwear({ item }) {
         <circle cx="62" cy="86" r="19"/><circle cx="138" cy="86" r="19"/>
         <path d="M81 85Q100 78 119 85M43 84L33 80M157 84L167 80"/>
       </g>;
+    case 'hearts':
+      return <g stroke="#773753" fill="#923952" strokeWidth="4">
+        <path d="M81 85Q100 78 119 85" fill="none"/>
+        {[62,138].map(x=><g key={x} transform={'translate('+x+' 86)'}>
+          <path d="M0 17C-42-8-12-28 0-11C12-28 42-8 0 17Z" stroke="#fa8198"/>
+          <path d="M-13-6l5-4" stroke="#ffd6dc"/>
+        </g>)}
+      </g>;
+    case 'mask': return <g fill="#686093">
+      <path d="M33 82Q34 61 70 67Q100 73 130 67Q166 61 167 82L159 100Q150 117 123 98Q100 80 77 98Q50 117 41 100Z"/>
+      <path d="M63 75Q53 93 75 91Q50 108 51 84Z" fill="#ffe79a" stroke="none"/>
+      <path d="M138 74l4 8 9 1-7 6 2 9-8-5-9 5 2-9-7-6 10-1Z" fill="#ffe79a" stroke="none"/>
+    </g>;
+    case 'strawberry': return <g fill="#ed6264">
+      <path d="M51 59Q57 8 100 12Q143 8 149 59Q100 41 51 59Z"/>
+      <path d="M100 14L82 6L87 17L72 24L97 22L105 31L111 20L128 22L115 12L120 4Z" fill="#7baf52"/>
+      {[69,84,100,117,131].map((x,i)=><ellipse key={x} cx={x} cy={i%2?31:41} rx="2.5" ry="4" stroke="none" fill="#ffefa5"/>)}
+    </g>;
+    case 'mushroom': return <g fill="#d85039">
+      <path d="M38 53Q99-41 162 53Q171 72 100 65Q29 72 38 53Z"/>
+      <path d="M40 57Q100 38 160 57Q136 73 100 65Q64 73 40 57Z" fill="#ffd6a2"/>
+      {[[67,38],[99,21],[130,36]].map(([x,y])=><circle key={x} cx={x} cy={y} r="9" stroke="none" fill="#fff1cc"/>)}
+    </g>;
+    case 'flowers': return <g>
+      <path d="M42 60Q100 24 158 60" stroke="#598555" strokeWidth="11" fill="none"/>
+      {[48,74,100,126,152].map((x,i)=><g key={x} transform={'translate('+x+' '+(37+Math.abs(2-i)*8)+')'} strokeWidth="1.3">
+        {[0,72,144,216,288].map(a=><ellipse key={a} transform={'rotate('+a+')'} cy="-8" rx="6" ry="7" fill={i%2?'#ff9390':'#fff7da'}/>)}
+        <circle r="6" fill="#f4ac29"/>
+      </g>)}
+    </g>;
+    case 'beret': return <g fill="#9b4057" transform="rotate(-12 100 42)">
+      <rect x="64" y="37" width="76" height="17" rx="6"/>
+      <path d="M50 38Q58 10 112 13Q174 13 144 45Q105 33 58 47Z"/>
+      <path d="M103 13l5-9" strokeWidth="6"/>
+      <ellipse cx="75" cy="29" rx="10" ry="4" fill="#e28a87" stroke="none"/>
+    </g>;
+    case 'golden':
     case 'chef':
-      return <g fill="#fffdf4">
+      return <g fill={item==='golden'?'#ffca43':'#fffdf4'}>
         <path d="M73 61V41C42 30 63 3 82 17C89-2 115 1 119 17C143 4 155 37 127 41V61Q100 56 73 61Z"/>
-        <path d="M74 48Q100 43 126 48M91 45L88 36M109 45L112 36" fill="none" stroke="#e6c5ab"/>
+        <path d="M74 48Q100 43 126 48M91 45L88 36M109 45L112 36" fill="none" stroke={item==='golden'?'#ae6711':'#e6c5ab'}/>
       </g>;
     case 'winter':
       return <g fill="#a99bd7">
@@ -36,7 +70,7 @@ function Headwear({ item }) {
 
 // A little mandarin rests between the ears when the crown is free.
 export function showMandarin(item) {
-  return !['chef','winter','bow'].includes(item);
+  return !layers(item)[0];
 }
 
 function Mandarin() {
@@ -75,7 +109,8 @@ function Face({ mood }) {
 
 export default function Mochi({ mood = 'idle', item = '' }) {
   const fur = useId();
-  return <svg className="mochi" data-mood={mood} data-item={item} aria-hidden="true"
+  const [hat,eyes,neck,body]=layers(item);
+  return <svg className="mochi" data-mood={mood} data-item={Array.isArray(item)?item.join(' '):item} aria-hidden="true"
     width="200" height="200" viewBox="0 0 200 200" stroke="#593220" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round">
     <defs>
       <radialGradient id={fur} cx=".42" cy=".32" r=".7">
@@ -90,7 +125,13 @@ export default function Mochi({ mood = 'idle', item = '' }) {
         <ellipse rx="18" ry="10" fill="#98603e"/>
         <path d="M-5 5v4M5 5v4" strokeWidth="2.6"/>
       </g>)}
-      {item === 'bag' && <g fill="#f1b350"><path d="M69 133L128 165" strokeWidth="8"/>
+      {['apron','raincoat','sweater'].includes(body) && <g fill={{apron:'#fef3cf',raincoat:'#ffd339',sweater:'#90b5d8'}[body]}>
+        <path d="M69 120H131L148 175Q100 190 52 175Z"/>
+        {body==='apron' && <path d="M82 149H118V162Q100 180 82 162Z" fill="#f39a88"/>}
+        {body==='sweater' && <path d="M68 155l8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8" stroke="#fffce4" strokeWidth="5" fill="none"/>}
+        {body==='raincoat' && <><path d="M100 135V180"/><circle cx="110" cy="151" r="3"/><circle cx="110" cy="165" r="3"/></>}
+      </g>}
+      {body === 'bag' && <g fill="#f1b350"><path d="M69 133L128 165" strokeWidth="8"/>
         <rect x="113" y="148" width="38" height="31" rx="8"/><path d="M114 154Q130 172 150 154"/><circle cx="132" cy="163" r="4" fill="#fff4ce"/></g>}
       {[-1,1].map(side => <g key={side} className={side === 1 ? 'mochi-paw' : ''}>
         <g transform={'translate('+(100+side*40)+' 148) rotate('+(-side*19)+')'}>
@@ -99,7 +140,13 @@ export default function Mochi({ mood = 'idle', item = '' }) {
           <path d="M-4 15v4M4 15v4" strokeWidth="2.3"/>
         </g>
       </g>)}
-      {item === 'scarf' && <g fill="#83c8ad"><rect x="67" y="132" width="19" height="39" rx="6" transform="rotate(16 76 136)"/>
+      {neck==='bandana' && <g fill="#e56552">
+        <path d="M50 120H150L99 160Z"/><path d="M74 136L99 152L126 135" fill="none" stroke="#fff7d6"/>
+      </g>}
+      {neck==='bowtie' && <g transform="translate(100 139)" fill="#773457">
+        <path d="M0 0Q-37-23-29 10Q-25 17 0 4Q25 17 29 10Q37-23 0 0Z"/><circle r="7" fill="#ce6985"/>
+      </g>}
+      {neck === 'scarf' && <g fill="#83c8ad"><rect x="67" y="132" width="19" height="39" rx="6" transform="rotate(16 76 136)"/>
         <rect x="47" y="115" width="106" height="30" rx="15"/><path d="M72 137H110" stroke="#cff1cf"/></g>}
       <g className="mochi-head">
         {[-1,1].map(side => <g key={side} transform={'translate('+(100+side*45)+' 53) rotate('+(-side*27)+')'}>
@@ -107,7 +154,7 @@ export default function Mochi({ mood = 'idle', item = '' }) {
         </g>)}
         <path d="M31 98C31 58 61 43 100 43S169 58 169 98C169 124 144 133 100 133S31 124 31 98Z"/>
         <path d="M74 60l4-4m4 5l3-4" stroke="#ffe1a4" strokeWidth="4"/>
-        <Face mood={mood}/><Headwear item={item}/>
+        <Face mood={mood}/><Headwear item={hat}/><Headwear item={eyes}/>
         {showMandarin(item) && <Mandarin/>}
       </g>
       {mood === 'eat' && <g className="mochi-bowl">

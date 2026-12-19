@@ -17,7 +17,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Set up Supabase
 
 1. Open your project's SQL Editor and run [the foundation migration](supabase/migrations/20261205000000_foundation.sql) once. It creates the tables, row-level policies, photo bucket, and three starter recipes.
-   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Finish with [dish recovery](supabase/migrations/20261216000000_dish_recovery.sql) then [pet companion](supabase/migrations/20261216010000_pet_companion.sql), then [cooking progress](supabase/migrations/20261217000000_cooking_progress.sql) and [cottage library](supabase/migrations/20261217010000_cottage_library.sql). Follow with [furniture appearances](supabase/migrations/20261218000000_furniture_appearances.sql). Skip migrations already applied.
+   Then run the [fridge migration](supabase/migrations/20261214000000_fridge_tabs.sql) once for custom dish uploads, ingredients, steps, and weekly recommendations. Run the [furniture migration](supabase/migrations/20261215000000_pet_furniture.sql) for points, purchases and room placement. Apply the [points-only recipe migration](supabase/migrations/20261215010000_retire_recipe_rewards.sql) to count room progress from the journal. Then run the [unlimited dishes migration](supabase/migrations/20261215020000_unlimited_dishes.sql) to remove the daily cap and prevent duplicate recommendation check-ins. Run the [custom room progress migration](supabase/migrations/20261215030000_custom_room_progress.sql) to credit new and existing custom dishes. Finish with [dish recovery](supabase/migrations/20261216000000_dish_recovery.sql) then [pet companion](supabase/migrations/20261216010000_pet_companion.sql), then [cooking progress](supabase/migrations/20261217000000_cooking_progress.sql) and [cottage library](supabase/migrations/20261217010000_cottage_library.sql). Follow with [furniture appearances](supabase/migrations/20261218000000_furniture_appearances.sql). Then apply [furniture slots](supabase/migrations/20261218010000_furniture_slots.sql). Finish with [layered wardrobe](supabase/migrations/20261218020000_layered_wardrobe.sql). Skip migrations already applied.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` using your Supabase project settings. Restart the dev server. The app uses the publishable key for requests.
 3. In **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` for development or your deployed web origin for production. The default **Confirm sign up** template works with this app. Open the confirmation link in the same browser you used to sign up. With Supabase's built-in sender, use an email that belongs to the project team. Configure custom SMTP before allowing public email sign-ups.
 4. Create your account in the app. Copy its user ID from **Authentication → Users**, then grant owner access in SQL Editor:
@@ -47,12 +47,12 @@ Choose **Shop**, select a piece to preview it, then confirm the purchase. The pi
 - **Player portrait**. Open **Customize pet** in the pet room to upload or remove a private JPEG, PNG, or WebP portrait (5 MB max).
 - **3D appearance**. In **Owner dashboard**, add a public HTTPS GLB URL from a host that allows cross-origin requests. Use a self-contained GLB with embedded textures. If the model has a named idle animation, enter its exact clip name. A player can then choose that appearance in the pet room. Changing it preserves the portrait, furniture, and room level.
 - **Starter pet**. Tap the capybara for a greeting, or use **Pet**, **Feed**, **Nap** and **Wake up**. Feed shares a taste of your latest saved dish. It never consumes a meal or earns points. Play and sleep are temporary. There is no penalty for time away.
-- **Wardrobe**. Open **Customize pet** to rename your companion and preview one accessory at a time. Choose **Save name and outfit** to keep it, or select **No accessory** and save to take it off. Each of your first six saved dishes unlocks a free cosmetic in order — Berry bow, Mint scarf, Chef hat, Round glasses, Honey bag and Snow cap. Past entries and custom repeats count. Only the starter model wears these pieces. Changing models keeps your inventory and selection.
+- **Wardrobe**. Open **Customize pet** to rename your capybara, combine headwear, eyewear, neckwear and clothing, or clear an outfit. Save to keep your changes. All saved meals count, including earlier entries and custom repeats. The illustrated capybara and its 3D preview wear these pieces. Changing to a custom model keeps the outfit saved.
 - **Motion**. Drag horizontally to rotate the 3D preview through 360 degrees and vertically to tilt. Use the pause control or your system reduced-motion preference. If WebGL is unavailable the illustrated preview still shows the outfit. A custom model can fall back to your portrait.
 
 ### Phase 2 migration and recovery
 
-After dish recovery, run [the pet companion transaction](supabase/migrations/20261216010000_pet_companion.sql) once in a preview project. The migration backfills `pet_accessories` from the journal and installs an after-insert trigger. Plan for a brief write lock during backfill. The read function `pet_companion()` uses the caller's row policies. Only `style_pet` may change the signed-in player's name and selection through the app. The database checks ownership and serializes changes on the pet record. Points, furniture, appearances and room expansion retain their existing rules.
+After dish recovery, run [the pet companion transaction](supabase/migrations/20261216010000_pet_companion.sql) once in a preview project. The migration backfills `pet_accessories` from the journal and installs an after-insert trigger. Plan for a brief write lock during backfill. The read function `pet_companion()` uses the caller's row policies. The original `style_pet` function supports single accessories. Phase 5.3 adds `dress_pet` for complete outfits. The database checks ownership and serializes changes on the pet record. Points, furniture, appearances and room expansion retain their existing rules.
 
 Verify a new and a returning account, all six thresholds, a locked item, removal, sign-out and sign-in, and the post-save celebration. Check private inventory separation with another account. Without this migration the original appearance and portrait controls still work, but saving names and outfits is unavailable. Get approval before applying the migration to a live project.
 
@@ -183,7 +183,7 @@ If the migration fails, roll back the transaction. If an app release fails, reve
 - **Fridge** searches all saved dishes by name, exact cooking date and recorded cuisine. You can combine filters. Each page shows up to twelve matches, newest first. Open a magnet to see details or choose **Hide magnet**. Open **Hidden magnets** to restore it. Hiding only changes visibility. It retains the photo, check-in, points and progress. Permanently discarding an unfinished upload remains a separate action.
 - **Add dish → Browse all recipes** searches titles and filters by meal, cuisine, preference and favorites. Tap a heart to save or remove a favorite. Each list has independent six-recipe pages. Check off ingredients while cooking. The checklist resets when the card unmounts.
 - **Owner dashboard** supports four original illustrations, estimated prep and cooking minutes, and difficulty. A zero cook time means no cooking. Unknown estimates are omitted. Only the three original starter recipes with unchanged IDs and titles get initial estimates. Review these in the editor. Private journal photos are never used as public recipe thumbnails.
-- **Shop** filters by category and ownership. Select a seasonal collection to see its pieces and count your progress. All four collections are available year-round and can share pieces. Toggle the item in a preview before buying or placing it. The seven existing items, prices, five-point award and database purchase checks are unchanged.
+- **Shop** shows the full catalog under **All items** and owned pieces under **My furniture**. Select an item to compare the room with or without it. Placement labels explain where it fits.
 
 ### Database rollout and recovery
 
@@ -197,7 +197,7 @@ For a manual check, use two test players and two browsers. Hide a magnet, refres
 
 ## Phase 5 — Furniture colors
 
-Each of the seven pieces has its original artwork and three alternate finishes.
+Each of the original seven pieces has its original artwork and three alternate finishes.
 Open **Shop**, choose a piece and tap a swatch to preview it. Buy it once at
 the usual price. Open **My furniture** or tap a placed piece to change its
 color for free. **Save color** keeps it in its current spot or in storage.
@@ -244,11 +244,87 @@ feature use a follow-up migration accounting for the retained column.
 3. For a new base piece, add artwork, a unique ID, description, category,
    free placement coordinates and size, and a price in the database's
    base_pet_shop function. Add collection membership only where intended.
-   Before enabling an eighth item, constrain the historical seven-piece
-   goal in cooking progress to the original IDs and retain earned awards.
+   Use the slot and achievement rules described in Phase 5.2.
 4. FurnitureSprite uses a private canvas per recolored instance. The painted
    sheet stays immutable. lib/furniture-art.mjs maps normalized coordinates
    and hue to named regions and retains light, texture and alpha. Check masks
    if the source art changes. Preview, cards and cottage share this renderer.
    A future model renderer can use the same selected materials map without
    changing inventory. The existing Three.js pet uses its own materials.
+
+## Phase 5.1 — Room expansion
+
+The pet room and progress panel use the player's stored `room_level`. The
+existing cooking receipt announces upgrades at 3, 15, 30 and 60 distinct
+dishes. The reveal compares the two rooms with the same furniture and links
+straight home. **Preview future rooms** in the pet's progress panel shows
+the next layout or a later one without spending points. No migration is needed.
+
+For design review, run `npm run dev` and visit [/room-preview](http://localhost:3000/room-preview).
+The gallery uses fixtures and has no save controls. Production returns 404.
+Each entry in `lib/rooms.mjs` references one painting in `public/cottage`.
+RoomDecor divides the painting at its seam (percent from top) and fits the
+two parts to the wall and floor. The height, wall height, pet and furniture
+slots all use a 100-unit-wide coordinate system. Each slot specifies center
+x, center y and width. Keep the rug under the pet and other pieces clear of
+one another. Use RoomScene for previews so finishes, storage and placement
+behave just as they do at home.
+
+Run `npm run test:e2e -- --grep "room portraits"` to regenerate comparison
+screenshots under `test-results/kitchen-room-portraits-*` using disposable
+players. The tests compare the rendered architecture, measure furniture
+bounds, verify the stored level and check the shop, upgrade and sign-in flows.
+
+## Phase 5.2 — Furniture slots
+
+The shop has 15 items and 60 appearances. The item's spot is listed under its name. Preview a swap
+to see which piece will move into storage. Buy or place the new piece to
+confirm. Choose **My furniture** to swap back for free. Styling a stored
+piece leaves it in storage. Home sweet home still uses
+the original catalog. Moving in counts any first purchase.
+
+Test the [slot migration](supabase/migrations/20261218010000_furniture_slots.sql)
+after furniture appearances. Verify the existing functions, obtain approval,
+back up inventory and allow a brief lock during index creation before running
+on a live project. Existing inventory rows need no rewrite. The shop uses
+the server's price list to hide new items on older databases. Use
+`/room-preview#shop-preview` in development to browse without a live account.
+For rollback, disable new purchases first. Keep the upgraded inventory and
+balance functions in place so that stored purchases remain recoverable.
+
+Each addition in `lib/furniture.mjs` has a sprite cell, palette and slot.
+Match the slot to the SQL function and the existing room positions. Add
+prices and supported finish keys via a new migration. If changing the SQL
+slot mapping, reconcile conflicting placements and rebuild the unique index
+in the same transaction. Never change the original collection list to include
+later additions. The database tests check every item's price, placement and
+palette as well as concurrent swaps.
+
+## Phases 5.3–5.5 — Dressing up and life at home
+
+Apply [layered wardrobe](supabase/migrations/20261218020000_layered_wardrobe.sql)
+once after furniture slots. Check the schema first, test in isolation and
+obtain approval before applying to a hosted project. The transaction briefly
+locks check-ins and wardrobe writes, backfills missing unlocks, and replaces
+the single-selection index with a unique index per player and accessory slot.
+It aborts after five seconds of lock contention. Existing selections stay
+equipped. Keep the new index and saved outfits if rolling back the app.
+A legacy single-item save replaces the full outfit.
+
+The first six unlocks stay the same. Apron, strawberry cap, heart shades,
+bandana, mushroom hat, sweater, flower crown, moon mask, bow tie, raincoat,
+beret and golden chef hat unlock at 7, 8, 9, 10, 12, 15, 18, 20, 25, 30,
+40 and 60 total dishes. The database validates every equipped ID. Group
+names and display labels live in `lib/outfit.mjs`.
+
+**Play together** starts a short activity. **Next activity** cycles through
+the available choices. Reading, naps, tea, watering plants, cooking, music,
+fish watching, garden visits and cloud watching depend on the current room
+and placed furniture. Automatic play starts after 20 idle seconds and pauses
+during a manual nap. Reduced motion turns off automatic play and movement.
+These activities do not save check-ins or affect rewards.
+
+**Room light** follows device time by default. Daylight starts at 06:00,
+sunset at 17:00 and night at 20:00. A manual override is saved in the
+current browser when storage is available. No database setup is needed
+for lighting or activities.

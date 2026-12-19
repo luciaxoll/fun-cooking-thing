@@ -7,28 +7,28 @@
 }
 .cottage h1 { color: var(--walnut); font: bold clamp(1.5rem, 3vw, 2.2rem)/1.1 Georgia,serif; letter-spacing: -.035em; margin: 0; }
 .cottage :is(button,a):focus-visible { outline: 3px solid #14593f; outline-offset: 3px; }
-.room-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(258px,26%); gap: 20px; align-items: center; }
+.room-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(258px,26%); gap: 20px; align-items: start; }
 .room-frame {
   border: 3px solid #88512c; padding: 6px; border-radius: 34px;
   background: linear-gradient(#ebbb70,#c38244); box-shadow: inset 0 2px #fff4c2,0 4px #704425,0 12px 24px #71412226;
 }
 .cottage-scene {
-  position: relative; isolation: isolate; aspect-ratio: 3 / 2; overflow: hidden;
-  border-radius: 25px; background: #f8d59f url('/cottage/room.webp') center / cover;
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 25px; background: #f8d59f;
   box-shadow: inset 0 0 0 2px #733b1b8c,inset 0 3px 9px #733b1b52;
 }
-.larger .room-frame .cottage-scene { aspect-ratio: 1.38; }
-.cottage-sprite { display: block; width: 100%; aspect-ratio: 1; background: url('/cottage/pieces.webp') no-repeat; background-size: 300% 300%; pointer-events: none; }
+
+.cottage-sprite { display: block; width: 100%; aspect-ratio: 1; background-repeat: no-repeat; pointer-events: none; }
 .furnishing,.room-reader,.room-model {
   position: absolute; display: block; padding: 0; margin: 0; background: transparent;
   border: 0; transform: translate(-50%,-50%); filter: drop-shadow(0 3px 1px #6337164a);
 }
-.room-reader,.room-model { left: 49%; top: 60%; width: 22%; z-index: 73; }
+.room-reader,.room-model { z-index: 73; }
 .room-reader::before,.room-model::before {
   position: absolute; content: ''; bottom: 0; left: 11%; width: 78%; height: 13%;
   background: #68431d45; border-radius: 50%; filter: blur(3px); z-index: -1;
 }
-.room-model { width: 26%; aspect-ratio: 1; }
+.room-model { aspect-ratio: 1; }
 .room-model .stage { background: none; height: 100%; }
 .room-reader:hover,.furnishing:hover { filter: drop-shadow(0 0 4px #fff4a2) drop-shadow(0 4px 2px #63371666); }
 .piece-rug { clip-path: ellipse(50% 23%); }
@@ -164,29 +164,12 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
   .outfits label { font-size: .79rem; }
   .outfits .mochi { max-width: 65px; }
 }
-.room-decor { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; filter:drop-shadow(0 3px 2px #67361944); }
+.room-decor { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .room-frame:has(.room-decor) { background:linear-gradient(#ffdb86,#bd7147); }
 .room-frame:has([data-room="4"]) { background:linear-gradient(#ffc281,#c05742); }
 .room-frame:has([data-room="5"]) { background:linear-gradient(#deea95,#749558); border-color:#536334; box-shadow:0 4px #506635,0 12px 24px #71823c36; }
 
-.market-tools label { display:flex; align-items:center; gap:8px; font-size:.94rem; }
-.market-tools select { width:auto; }
 .market-filters { flex-wrap:wrap; }
-.seasons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
-.seasons button {
-  background:var(--surface); border:1px solid #77542b44; padding:10px 6px;
-  border-radius:16px; color:#4e3729; text-align:left; font-size:.85rem; line-height:1.35;
-  display:flex; align-items:center; gap:5px; overflow-wrap:anywhere;
-}
-.seasons .cottage-sprite { width:32%; flex:none; }
-.seasons strong { display:block; font:bold 1.13rem Georgia,serif; margin-bottom:3px; }
-.seasons small { display:block; color:#58483c; font-size:.8rem; margin-top:4px; }
-.seasons [data-season=Spring] { --surface:var(--pink); }
-.seasons [data-season=Summer] { --surface:var(--sage); }
-.seasons [data-season=Autumn] { --surface:var(--peach); }
-.seasons [data-season=Winter] { --surface:var(--lavender); }
-.seasons [aria-pressed=true] { border-color:var(--green); box-shadow:inset 0 0 0 2px var(--green); }
-.goods-title { font-size:1.45rem; margin:26px 0 16px; }
 .market { background:linear-gradient(145deg,#fffdf5,#fcf0dc); }
 .market-heading { padding-bottom:14px; border-bottom:1px dashed #ddbf95; }
 .market-tools { margin:12px 0 18px; }
@@ -194,13 +177,7 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
 .goods .owned-piece { padding:5px; font-size:.86rem; }
 .compare { margin-bottom:12px; }
 .cottage-dialog .piece-details p { margin:8px 0; }
-@media(max-width:800px) {
-  .seasons { grid-template-columns:repeat(2,minmax(0,1fr)); }
-}
 @media(max-width:410px) {
-  .seasons button { flex-direction:column; text-align:center; }
-  .seasons .cottage-sprite { width:48px; }
-  .market-tools label { flex-wrap:wrap; }
   .goods .pet-wallet { font-size:.82rem; }
 }
 
@@ -218,3 +195,57 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
 .finish-picker button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--leaf); }
 .finish-picker button:focus-visible { outline-offset: 5px; }
 .piece-details form .secondary { margin: 8px; }
+
+.room-decor > div { position:absolute; inset:0 0 auto; overflow:hidden; }
+.room-decor > div:last-child { top:auto; bottom:0; }
+.room-decor img { position:absolute; top:0; left:0; width:100%; max-height:none; }
+.room-decor > div:last-child img { top:auto; bottom:0; }
+
+.slot-note { background:#f1ead4; border-radius:14px; padding:8px 12px; font-size:.92rem; }
+.slot-note span { display:block; margin-top:4px; }
+
+.wardrobe { min-width:0; }
+.wardrobe-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:6px 0 12px; }
+.wardrobe-tabs button { width:100%; padding:5px; background:#fff8e3; color:var(--leaf); border:1px solid #d6bc8a; font-size:.9rem; }
+.wardrobe-tabs [aria-pressed=true] { background:var(--leaf); color:white; }
+@media(min-width:671px) {
+  .dressing-room > div:first-child { position:sticky; top:16px; align-self:start; }
+}
+
+.home-controls { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:16px 0 0; }
+.home-controls label { display:flex; flex-direction:row; align-items:center; gap:6px; font-size:.88rem; color:var(--walnut); }
+.home-controls input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:var(--leaf); }
+.home-controls button,.home-controls select {
+  background:#fff8e8; color:var(--green); border:1px solid #cfab79; border-radius:16px;
+  width:auto; padding:7px 12px; font-size:.9rem; min-height:40px;
+}
+.home-controls button { background:#e3efd6; font-weight:650; }
+.activity-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+[data-activity=water] .art-water { transform:scaleX(1); }
+[data-room="5"][data-activity=water] .art-water { transform:scaleX(-1); }
+.room-light { position:absolute; inset:0; pointer-events:none; z-index:80; }
+[data-light=sunset] .room-decor { filter:sepia(.24) saturate(1.24) brightness(.93); }
+[data-light=sunset] .room-light {
+  background:radial-gradient(ellipse at 43% 20%,#ffe5805e,transparent 55%),
+    linear-gradient(145deg,#ff945328 25%,#e369451c 60%,#66204e55);
+}
+[data-light=night] .room-decor { filter:brightness(.68) saturate(.78); }
+[data-light=night] .room-light {
+  background:radial-gradient(ellipse at 50% 80%,#ffd38712 5%,#3737683d 48%,#13133d87),
+    linear-gradient(#37398855,transparent 70%);
+}
+[data-light=night] .sun-dust { opacity:.3; }
+[data-light=night] :is(.piece-lamp,.piece-fireplace,.piece-aquarium)::before {
+  content:""; position:absolute; inset:-70%; background:radial-gradient(#ffce5c9c,#ffba4936 40%,transparent 69%);
+  pointer-events:none; z-index:-1;
+}
+[data-light=night] .piece-aquarium::before { background:radial-gradient(#a5f6ff85,transparent 67%); }
+@media(prefers-reduced-motion:no-preference) {
+  .room-frame :is(.room-reader,.room-model) { transition:left .85s ease,top .85s ease,width .85s ease; }
+  .room-light,.room-decor { transition:filter .65s ease; }
+  .activity-art .steam,.activity-art .notes { animation:drift-up 2.2s ease-in-out infinite; }
+  .activity-art .droplets { animation:drift-up 1s ease-in-out infinite reverse; }
+  .activity-art .whisk { transform-origin:94px 154px; animation:stir 1.2s ease-in-out infinite alternate; }
+  @keyframes drift-up { 0% { opacity:0; transform:translateY(8px); } 35% {opacity:1;} 100% {opacity:0; transform:translateY(-14px);} }
+  @keyframes stir { to { transform:rotate(-46deg); } }
+}

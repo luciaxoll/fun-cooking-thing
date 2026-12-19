@@ -117,7 +117,7 @@ export async function platform() {
         favorite_recipe:['recipe','liked'],set_magnets:['entries','mode'],
         is_owner:[],pet_shop:[],recipe_progress:[],cooking_progress:[],
         record_cooking:['target_recipe','title','photo','note','dish_ingredients','dish_steps','meal','cuisine'],
-        pet_companion:[],style_pet:['pet_name','accessory'],save_pet:['change','appearance','portrait'],
+        pet_companion:[],dress_pet:['pet_name','outfit'],style_pet:['pet_name','accessory'],save_pet:['change','appearance','portrait'],
         style_furniture:['piece','operation','finish'],
         furnish_pet:['piece','operation'],record_check_in:['target_recipe','photo','note'],
         record_custom_dish:['title','photo','note','dish_ingredients','dish_steps']

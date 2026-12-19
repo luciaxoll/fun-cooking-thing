@@ -173,11 +173,13 @@ export async function addAppearance(form) {
 export async function stylePet(_previous, form) {
   const { client } = await session();
   const pet_name = field(form, 'pet_name');
-  const accessory = form.get('accessory');
-  if (!pet_name || pet_name.length > 32 || typeof accessory !== 'string' || accessory.length > 32) {
+  const outfit = form.getAll('accessory');
+  if (!pet_name || pet_name.length > 32 || outfit.length > 4 || outfit.some(id=>typeof id !== 'string' || id.length>32)) {
     return { error: 'Enter a name of up to 32 characters and choose an outfit.' };
   }
-  const { data, error } = await client.rpc('style_pet', { pet_name, accessory });
+  const { data, error } = form.has('layered')
+    ? await client.rpc('dress_pet', { pet_name, outfit })
+    : await client.rpc('style_pet', { pet_name, accessory:outfit[0] ?? '' });
   if (error || !data) return { error: 'Could not save. Check your name and choose an unlocked accessory.' };
   revalidatePath('/');
   return { saved: true };

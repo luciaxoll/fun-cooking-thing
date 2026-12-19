@@ -46,3 +46,9 @@
   .goal-list { gap:6px; }
   .goal-result { width:66px; text-align:center; overflow-wrap:normal; font-size:.8rem; }
 }
+
+.room-hint,.future-room small { display:block; margin-top:5px; }
+.future-room { border-top:1px dashed #d7b887; margin:10px 0 0; }
+.future-room summary { padding:12px 0; }
+.future-room select { width:100%; padding:7px; }
+.future-room .cottage-scene { margin:10px 0; border-radius:14px; }

@@ -70,7 +70,7 @@ export default async function Home({ searchParams }) {
   const pending = user && tab === 'fridge' && entries.page === 1 && (!options.hidden_only || entries.legacy) && !entries.error
     ? await pendingPhotos(client, user.id, params.after) : { items:[] };
   const asset = assets.data?.find(asset => asset.id === pet.data?.asset_id);
-  const buddy = { tagsEnabled:Boolean(journey.data), name:pet.data?.name ?? 'Mochi', item:companion.data?.equipped ?? '', asset };
+  const buddy = { tagsEnabled:Boolean(journey.data), name:pet.data?.name ?? 'Mochi', item:companion.data?.outfit ?? companion.data?.equipped ?? '', asset };
   const portraitPath = pet.data?.portrait_path;
   const paths = [...(pending?.items ?? []).map(item => item.photo_path), ...visibleEntries.map(entry => entry.photo_path), ...(portraitPath ? [portraitPath] : [])];
   const photos = client ? await signedPhotos(client, paths) : new Map();

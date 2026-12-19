@@ -1,10 +1,37 @@
 import { levels, milestone, goals, weekLabel } from '../lib/progress.mjs';
+import { useState } from 'react';
+import { rooms as layouts } from '../lib/rooms.mjs';
+import RoomScene from './RoomScene';
 import './Progress.css';
 
-export function Milestones({ journey }) {
+function FutureRooms({ upcoming, different, furnishings }) {
+  const [open,setOpen] = useState(false);
+  const [index,setIndex] = useState(0);
+  const target = upcoming[index] ?? upcoming[0];
+  const remaining = Math.max(0,target.needed-different);
+  return <details className="future-room" onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>Preview future rooms</summary>
+    {open && <>
+      {upcoming.length > 1 && <select aria-label="Future room" value={index}
+        onChange={event=>setIndex(Number(event.target.value))}>
+        {upcoming.map(({stage,theme},i)=><option key={stage} value={i}>{theme}</option>)}
+      </select>}
+      <RoomScene stage={target.stage} {...furnishings}/>
+      <div aria-live="polite">
+        <b>{target.theme}</b>
+        <small>{layouts[target.stage]?.feature}</small>
+        <small>{remaining} more distinct {remaining===1?'dish':'dishes'} · {target.needed} total</small>
+      </div>
+    </>}
+  </details>;
+}
+
+export function Milestones({ journey, stage, furnishings }) {
   const { total, different, rooms } = journey;
   const level = milestone(levels,total);
-  const room = milestone(rooms,different);
+  const current = rooms.find(r=>r.stage===stage) ?? rooms[0];
+  const upcoming = rooms.filter(r=>r.stage>current.stage);
+  const next = upcoming[0];
   const left = level.next?.needed - total;
   return <div className="room-progress milestones">
     <div className="cook-rank">
@@ -16,11 +43,13 @@ export function Milestones({ journey }) {
       <small>{left} more {left === 1 ? 'dish' : 'dishes'} to reach {level.next.title}</small>
     </> : <small>All cooking levels complete!</small>}
     <div className="home-rank">
-      <small>{room.number > 1 ? 'Room expanded!' : 'Room expansion'} · {room.number}/{rooms.length}</small>
-      <strong>{room.current.theme}</strong>
-      {room.next ? <>
-        <progress aria-label="Different dishes for room expansion" value={different} max={room.next.needed}/>
-        <small>{different} of {room.next.needed} different dishes for {room.next.theme}</small>
+      <small>{current.stage > 1 ? 'Room expanded!' : 'Room expansion'} · {current.stage}/{rooms.length}</small>
+      <strong>{current.theme}</strong>
+      {next ? <>
+        <progress aria-label="Different dishes for room expansion" value={different} max={next.needed}/>
+        <small>{different} of {next.needed} different dishes for {next.theme}</small>
+        <small className="room-hint">{Math.max(0,next.needed-different)} to go · {layouts[next.stage]?.feature}</small>
+        <FutureRooms key={stage} upcoming={upcoming} different={different} furnishings={furnishings}/>
       </> : <small>All rooms unlocked · {different} different dishes</small>}
     </div>
   </div>;
