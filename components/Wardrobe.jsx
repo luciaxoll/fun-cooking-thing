@@ -26,7 +26,7 @@ export default function Wardrobe({ pet, companion, portrait, asset, children }) 
     {open && <div className="dressing-room">
       <div>
         <PetViewer asset={asset} portrait={portrait} expanded={pet.room_level >= 2} item={item} />
-        {asset?.model_url && <p>Wearables fit the starter capybara. Your selection stays saved when you switch models.</p>}
+        {asset?.model_url && <p>Outfits only show on the capybara.</p>}
       </div>
       <div>
         {companion ? <form action={save} className="stack" onReset={event=>event.preventDefault()}>
@@ -46,16 +46,17 @@ export default function Wardrobe({ pet, companion, portrait, asset, children }) 
                   checked={current===id} onChange={()=>choose(id)} />
                 <Mochi item={id}/>
                 {options[id]}
-                <small>{owned ? (current===id ? 'Selected' : 'Owned') : dishes + (dishes===1 ? ' dish' : ' dishes')}</small>
+                {!owned && <small>{dishes} {dishes===1 ? 'dish' : 'dishes'}</small>}
+                {current===id && <span className="outfit-check" aria-hidden="true">✓</span>}
               </label>)}
             </div>
             <label className="plain-outfit"><input type="radio" name="preview" value="" checked={!current} onChange={()=>choose('')}/> {layered?'No '+group.toLowerCase():'No accessory'}</label>
             {layered && <button type="button" className="secondary" disabled={!item.length} onClick={()=>setItem([])}>Clear outfit</button>}
           </fieldset>
-          <small>{layered?'Wear one item from each group. Every saved dish counts toward free unlocks.':'Each of your first six dishes unlocks a free accessory.'}</small>
+          {companion.items.some(i=>!i.owned) && <small>Save dishes to unlock outfits.</small>}
           <button disabled={pending || !name.trim() || !changed}>{pending ? 'Saving…' : 'Save name and outfit'}</button>
-          {status?.error ? <small role="alert">{status.error}</small> : status && !changed && <small role="status">Name and outfit saved.</small>}
-        </form> : <p>Name and wardrobe settings are unavailable. Check the pet companion migration or try again.</p>}
+          {status?.error ? <small role="alert">{status.error}</small> : status && !changed && <small role="status">Saved.</small>}
+        </form> : <p>Wardrobe unavailable. Try again later.</p>}
       </div>
       <div className="appearance-settings">{children}</div>
     </div>}

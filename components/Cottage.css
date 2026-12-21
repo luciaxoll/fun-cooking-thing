@@ -5,7 +5,7 @@
   color: #493520;
   line-height: 1.45;
 }
-.cottage h1 { color: var(--walnut); font: bold clamp(1.5rem, 3vw, 2.2rem)/1.1 Georgia,serif; letter-spacing: -.035em; margin: 0; }
+.cottage h1 { color: var(--walnut); font-size: var(--title-size); margin: 0; }
 .cottage :is(button,a):focus-visible { outline: 3px solid #14593f; outline-offset: 3px; }
 .room-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(258px,26%); gap: 20px; align-items: start; }
 .room-frame {
@@ -55,12 +55,12 @@
 }
 .room-name,.pet-wallet,.point-line,.market-tools,.market-heading,.market-filters { display: flex; align-items: center; gap: 8px; }
 .room-name img { width: 46px; height: 46px; object-fit: cover; border-radius: 50%; border: 2px solid #d5ae69; }
-.room-name h1 { font-size: clamp(1.5rem,2.25vw,1.85rem); overflow-wrap: anywhere; }
+.room-name h1 { overflow-wrap: anywhere; }
 .point-line,.market-tools,.market-heading { justify-content: space-between; flex-wrap: wrap; }
 .point-line { margin: 16px 0 10px; color: #725333; font-size: .9rem; }
 .pet-wallet { display: inline-flex; flex-shrink: 0; gap: 4px; padding: 3px 13px 3px 5px; border-radius: 60px; background: #ffedb7; border: 1px solid #e1b664; color: #6a411e; font-weight: 750; font-size: 1rem; }
 .pet-wallet .cottage-sprite { width: 32px; }
-.room-journal p,.market-help { color: #705337; font-size: .95rem; margin-bottom: 16px; }
+.market-help { color: #705337; font-size: .95rem; margin-bottom: 16px; }
 .wood-button,.cook-button {
   text-align: center; display: block; width: 100%; padding: 9px 12px; margin-top: 10px;
   border-radius: 13px; font-weight: 700; text-decoration: none; border: 1px solid #385132;
@@ -84,10 +84,10 @@
 }
 .goods button:hover { background: #ffefc3; border-color: #916034; }
 .goods button > .cottage-sprite { width: min(100%,123px); filter: drop-shadow(0 4px 2px #77410026); }
-.goods strong { font: bold 1.06rem Georgia,serif; }
+.goods strong { margin-bottom:auto; font-weight: var(--title-weight); font-size: 1.06rem; line-height: 1.25; }
 .goods .pet-wallet { font-size: .92rem; padding: 0 9px 0 2px; }
 .goods .pet-wallet .cottage-sprite { width: 24px; }
-.goods small { font-size: .81rem; }
+.market-tip { color:var(--muted); font-size:.9rem; margin:-10px 0 14px; }
 .owned-piece { background: #e5edcb; color: #355134; padding: 4px 12px; border-radius: 20px; }
 .market-help { margin: 24px 0 0; text-align: center; }
 .cottage-dialog { width: min(500px,93vw); max-height: 90dvh; padding: 0; border: 3px solid #926139; border-radius: 26px; background: var(--linen); color: var(--walnut); }
@@ -113,14 +113,13 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
   .room-frame { padding: 3px; border-radius: 22px; }
   .room-frame .cottage-scene { border-radius: 17px; }
   .point-line { margin: 9px 0; }
-  .room-journal p { margin-bottom: 10px; }
   .room-progress { margin-top: 15px; padding-top: 10px; }
 }
 
 .pet-room,.dressing-room > *,.pet-settings label { min-width: 0; }
 .pet-play,.pet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pet-play { padding: 18px 4px 0; justify-content: space-between; }
-.pet-play p { flex: 1 1 205px; margin: 0; color: var(--walnut); font: italic 1.13rem/1.35 Georgia,serif; }
+.pet-play p { flex: 1 1 205px; margin: 0; color: var(--walnut); font-size: 1.06rem; line-height: 1.4; font-weight: 600; }
 .pet-actions button { color: var(--walnut); border: 1px solid #bb8858; border-radius: 22px; min-height: 44px;
   background: #fff5dc; padding-inline: 18px; font-weight: 650; box-shadow: 0 2px #d0aa73; }
 .pet-actions button:hover,.pet-actions [aria-pressed=true] { background: #ffdfb8; }
@@ -152,6 +151,7 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
 .outfits label:has(:disabled) .mochi { opacity: .62; }
 .outfits label:has(:checked) { border-color: var(--leaf); background: #e4f1d9; }
 .outfits label:has(:focus-visible) { outline: 3px solid var(--leaf); outline-offset: 1px; }
+.outfit-check { position:absolute; top:3px; right:6px; color:var(--leaf); }
 .outfits small { font-weight: 400; font-size: .8rem; }
 .plain-outfit { display: flex; align-items: center; min-height: 44px; gap: 8px; cursor: pointer; }
 .wardrobe .plain-outfit input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--leaf); }
@@ -173,7 +173,7 @@ body:has(.cottage-dialog[open]) { overflow: hidden; }
 .market { background:linear-gradient(145deg,#fffdf5,#fcf0dc); }
 .market-heading { padding-bottom:14px; border-bottom:1px dashed #ddbf95; }
 .market-tools { margin:12px 0 18px; }
-.goods button { background:linear-gradient(transparent 0 59%,#fffdf5 59%),repeating-linear-gradient(3deg,#f7e8ce 0 3px,#f9ebd3 4px 9px); }
+.goods button { background:linear-gradient(transparent 0 64%,#fffdf5 64%),repeating-linear-gradient(3deg,#f7e8ce 0 3px,#f9ebd3 4px 9px); }
 .goods .owned-piece { padding:5px; font-size:.86rem; }
 .compare { margin-bottom:12px; }
 .cottage-dialog .piece-details p { margin:8px 0; }

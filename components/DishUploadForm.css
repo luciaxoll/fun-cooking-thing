@@ -48,7 +48,7 @@
 }
 .reward-pet .stage { height: 100%; background: none; pointer-events: none; }
 .sparkles { position: absolute; right: 10%; top: -5%; color: #bb6518; font-size: 24px; text-shadow: 34px 23px #9f6996,-165px 60px #f0aa40,-180px 10px #739767; }
-.reward-points { display: inline-block; color: #744006; border-radius: 100px; background: #ffe0a0; padding: 4px 18px; font: bold 1.7rem/1.4 Georgia,serif; }
+.reward-points { display: inline-block; color: #744006; border-radius: 100px; background: #ffe0a0; padding: 4px 18px; font-size: 1.7rem; line-height: 1.4; font-weight: var(--title-weight); }
 .reward-progress { display: grid; justify-items: center; font-size: .9rem; margin: 16px auto; gap: 4px; }
 .reward-progress progress { width: 80%; accent-color: #527445; }
 .dish-reward nav { display: grid; gap: 6px; }

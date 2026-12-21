@@ -8,11 +8,11 @@ export default function Tour({userId,name,item,first}) {
   const key='little-kitchen:tour:'+userId;
   const [index,setIndex]=useState(null);
   const steps=[
-    ['pet','Meet '+name,'Tap your capybara for a greeting. Open Customize pet to choose a name and outfit.'],
-    ['cook','Cook something you love','Open Add dish, take a photo or choose one, name your dish and save it to the fridge.'],
-    ['fridge','Collect five points','Every saved dish earns five points. Open a fridge magnet to revisit your meal.'],
-    ['shop','Make the cottage yours','Preview furniture in Shop. Your first five points can buy a Daisy rug or Mushroom lamp.'],
-    ['pet','Give '+name+' more room','Cook three different dishes for your first expansion. Your own recipes count too.']
+    ['pet','Meet '+name,'Tap to say hello. Choose Customize pet to dress up.'],
+    ['cook','Cook something you love','In Add dish, save a photo and dish name.'],
+    ['fridge','Collect five points','Each save earns 5 points and a fridge magnet.'],
+    ['shop','Make the cottage yours','Preview furniture in Shop. Pieces start at 5 points.'],
+    ['pet','Give '+name+' more room','Save 3 different dishes, including your own recipes.']
   ];
   useEffect(()=>{
     if (!first) return;

@@ -85,7 +85,7 @@ export async function platform() {
       if (path === '/rest/v1/recipes') {
         const fields=q.get('select');
         if (fixture.legacy && fields.includes('illustration')) return send({code:'42703'},400);
-        const result=await rows(`select id,title,summary,ingredients,steps,servings,meals,cuisines,goals,
+        const result=await rows(`select id,title,summary,ingredients,steps,servings,meals,cuisines,other_cuisine,goals,
           illustration,prep_minutes,cook_minutes,difficulty,to_char(recommended_week,'YYYY-MM-DD') recommended_week,
           (select coalesce(json_agg(json_build_object('recipe_id',recipe_id)),'[]') from recipe_favorites f where f.recipe_id=r.id) recipe_favorites,
           (select coalesce(json_agg(json_build_object('id',c.id)),'[]') from check_ins c where c.recipe_id=r.id) check_ins

@@ -24,17 +24,17 @@ function Recipe({ recipe, userId, buddy }) {
       </div>
       {userId && recipe.recipe_favorites && <Favorite userId={userId} id={recipe.id} title={recipe.title} liked={recipe.recipe_favorites.length>0}/>}
     </div>
-    {recipe.summary && <p>{recipe.summary}</p>}
-    <ul className="tags">{tags.map((tag,i) => <li key={i}>{tag}</li>)}</ul>
     <details>
       <summary>View recipe</summary>
+      {recipe.summary && <p>{recipe.summary}</p>}
+      <ul className="tags">{tags.map((tag,i) => <li key={i}>{tag}</li>)}</ul>
       <p className="muted">{nutrition.join(' · ')}</p>
       <h4>Ingredients</h4>
       <ul className="ingredients">{recipe.ingredients.map((line,i)=><li key={i}><label><input type="checkbox"/>{line}</label></li>)}</ul>
       <h4>Steps</h4>
       <ol className="directions">{recipe.steps.map((line,i)=><li key={i}>{line}</li>)}</ol>
       {recipe.source_url ? <a href={recipe.source_url} rel="noreferrer">Recipe source{recipe.source_credit && ' · ' + recipe.source_credit}</a> : recipe.source_credit && <p>{recipe.source_credit}</p>}
-      {completed ? <p>You’ve already checked in this recommendation. You can still cook it and upload your own version.</p>
+      {completed ? <p>Already checked in. Use Add dish for repeats.</p>
       : userId ? <DishUploadForm buddy={buddy} recipe={{ id:recipe.id, title:recipe.title }} /> : <p><Link href="/account">Sign in to log this dish</Link></p>}
     </details>
   </article>;
@@ -59,14 +59,15 @@ function PageLinks({library,weekly=false}) {
 
 export default function Recipes({library,userId,buddy}) {
   const {weekly,catalog,term,selected,saved,page}=library;
+  const showBook = !weekly.error && !weekly.data?.length && library.picks===1;
   const render=recipe=><Recipe key={recipe.id} recipe={recipe} userId={userId} buddy={buddy}/>;
   return <aside id="recipes" className="card" aria-labelledby="recipes-heading">
-    <h2 id="recipes-heading">This week’s recommendations</h2>
-    <p className="muted">Check in each recommended recipe once to earn 5 points.</p>
+    <h2 id="recipes-heading">{showBook ? 'Recipe book' : 'Weekly picks'}</h2>
+    {!showBook && <p className="muted">+5 points · Once per recipe</p>}
     {weekly.error ? <p role="alert">Could not load weekly recommendations.</p> :
-      weekly.data?.length ? weekly.data.map(render) : <p className="empty">No picks here. Explore the recipe book below.</p>}
+      weekly.data?.map(render)}
     <PageLinks library={library} weekly/>
-    <details id="browse" open={Boolean(term || saved || library.browse || page>1 || Object.values(selected).some(Boolean))}>
+    <details id="browse" open={Boolean(showBook || term || saved || library.browse || page>1 || Object.values(selected).some(Boolean))}>
       <summary>Browse all recipes</summary>
       <form method="get" action="/#browse" className="filter" key={JSON.stringify([term,saved,selected])}>
         <input type="hidden" name="tab" value="cook"/>

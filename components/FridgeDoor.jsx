@@ -1,10 +1,10 @@
 import './FridgeDoor.css';
 
-export default function FridgeDoor({ children }) {
+export default function FridgeDoor({ children, hidden }) {
   return <section className="icebox" id="journal" aria-labelledby="journal-heading">
     <div className="freezer">
       <span className="chrome-handle" aria-hidden="true" />
-      <h2 id="journal-heading"><span aria-hidden="true">✦</span> Fridge</h2>
+      <h2 id="journal-heading"><span aria-hidden="true">✦</span> {hidden ? 'Hidden magnets' : 'Fridge'}</h2>
     </div>
     <div className="fridge-door">
       <span className="chrome-handle" aria-hidden="true" />
