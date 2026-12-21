@@ -100,7 +100,7 @@ export default async function Home({ searchParams }) {
             <h2>Add your dish</h2>
             {library && <a href="#recipes">Explore recipes ↓</a>}
           </div>
-          <p className="muted">Earn 5 points per dish. No daily limit, and repeats are welcome.</p>
+          <p className="muted">+5 points · Unlimited repeats</p>
           {user ? <DishUploadForm buddy={buddy} /> : <Link href="/account">Sign in to add your dish</Link>}
         </section>
         {library && <Recipes library={library} userId={user?.id} buddy={buddy} />}

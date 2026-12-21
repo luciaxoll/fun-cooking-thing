@@ -16,7 +16,7 @@
   align-items: center; justify-content: space-between; padding: 24px 6% 18px 5%; min-height: 105px;
 }
 .freezer h2 {
-  font: italic bold 2rem Georgia, serif; letter-spacing: -.04em; margin: 0;
+  margin: 0;
   color: #386359; text-shadow: 0 1px white, 0 -1px #224e48;
 }
 .freezer h2 span { font-size: .74em; vertical-align: middle; color: #f7f4da; text-shadow: 0 2px 1px #558575; }
@@ -51,15 +51,15 @@
   box-shadow: inset 0 -2px 2px #0002, 0 2px 0 #0004, 1px 4px 4px #0004;
 }
 .photo-magnet img, .no-photo { display: block; width: 100%; aspect-ratio: 1.1; object-fit: cover; background: var(--paper); }
-.photo-magnet strong { display: block; font: bold 1.03rem/1.22 Georgia,serif; margin: 10px 0 2px; }
+.photo-magnet strong { display: block; font-size: 1.06rem; font-weight: var(--title-weight); line-height: 1.25; margin: 10px 0 2px; }
 .photo-magnet time, .dish-dialog time { color: var(--muted); font-size: .84rem; }
 .dish-invite {
   background: linear-gradient(160deg,#fff0ad,#ffeb97); color: #5f4b26; border-radius: 1px;
   text-align: center; text-decoration: none; padding: 26px 5px 20px;
-  font: italic bold 1.1rem Georgia,serif; max-width: 155px; margin: 10px auto;
+  font-size: 1.06rem; font-weight: var(--title-weight); line-height: 1.25; max-width: 155px; margin: 10px auto;
 }
 .dish-invite::before { content: ''; position: absolute; inset: -9px 22% auto; height: 21px; background: #fff8dfaa; transform: rotate(-6deg); }
-.dish-invite span { display: block; font: 1.7rem/1.1 system-ui; }
+.dish-invite span { display: block; font-size: 1.7rem; line-height: 1.1; }
 @media (hover:hover) {
   .photo-magnet:hover, .dish-invite:hover { transform: translateY(-4px); box-shadow: 2px 8px 12px #375a4c52; }
 }
@@ -72,11 +72,10 @@ body:has(.dish-dialog[open]) { overflow: hidden; }
 .dish-sheet h3 { margin-top: 16px; }
 .dish-sheet :is(ul,ol) { padding-left: 22px; margin: 6px 0; }
 .dish-sheet img { width: 100%; max-height: 40dvh; object-fit: contain; display: block; margin: 16px 0; background: var(--paper); border-radius: 10px; }
-.dish-close { position: absolute; top: 14px; right: 14px; background: var(--paper); border: 0; color: var(--green); padding: 0; width: 36px; height: 36px; font: 1.6rem/1 system-ui; border-radius: 50%; }
+.dish-close { position: absolute; top: 14px; right: 14px; background: var(--paper); border: 0; color: var(--green); padding: 0; width: 36px; height: 36px; font-size: 1.6rem; line-height: 1; border-radius: 50%; }
 .dish-controls { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 14px; }
 @media (max-width: 640px) {
   .freezer { min-height: 82px; padding-inline: 7%; }
-  .freezer h2 { font-size: 1.6rem; }
   .chrome-handle { height: 16px; width: 29%; }
   .fridge-door > .chrome-handle { left: 4%; width: 15px; height: 115px; }
   .fridge-door { padding: 48px 7% 38px 14%; }
@@ -90,8 +89,12 @@ body:has(.dish-dialog[open]) { overflow: hidden; }
 .trash-toggle { display: block; margin: 36px auto 0; color: #254a40; background: transparent; text-decoration: underline; border: none; }
 
 .journal-tools { max-width:840px; margin:0 auto 22px; }
-.journal-tools h2 { font-size:1.55rem; margin:0; color:var(--walnut); }
-.journal-tools .related { margin:0 0 12px; }
+.journal-tools.card { padding:10px 16px; display:flow-root; }
+.journal-tools > a { float:right; padding:8px 0; margin-left:10px; }
+.journal-tools details { margin:0; }
+.journal-tools summary { width:fit-content; padding:8px 0; white-space:nowrap; }
+@media (max-width:380px) { .journal-tools.card { font-size:.875rem; padding-inline:10px; } }
+.journal-tools form { clear:both; padding:8px 0; }
 .journal-tools a { font-weight:650; }
 .journal-filter { display:grid; grid-template-columns:1.3fr minmax(160px,1fr) 1fr auto; align-items:end; gap:10px; }
 .journal-filter input,.journal-filter select { height:44px; }

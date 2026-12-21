@@ -1,9 +1,9 @@
 .milestones strong,.cook-journal small { display:block; }
-.milestones strong { font: bold 1.2rem/1.25 Georgia,serif; color:var(--walnut); }
+.milestones strong { font-size: 1.22rem; line-height: 1.25; font-weight: var(--title-weight); color:var(--walnut); }
 .cook-rank,.week-heading { display:flex; align-items:center; gap:12px; }
 .rank-medal {
   display:grid; place-items:center; border:2px solid #a66824; color:#713b16; flex:none;
-  border-radius:50%; width:42px; height:42px; font:bold 1.4rem Georgia,serif;
+  border-radius:50%; width:42px; height:42px; font-size:1.4rem; font-weight:var(--title-weight);
   background:linear-gradient(#ffeeb1,#ffc55c); box-shadow:inset 0 0 0 3px #ffefae,0 3px #cc8c44;
 }
 .home-rank { margin-top:16px; }
@@ -14,7 +14,7 @@
 }
 .week-heading { justify-content:space-between; flex-wrap:wrap; margin-bottom:10px; }
 .week-heading small { font-weight:650; color:#486346; }
-.week-heading h2 { color:var(--walnut); margin:4px 0 0; font-size:clamp(1.5rem,3vw,1.9rem); }
+.week-heading h2 { color:var(--walnut); margin:4px 0 0; }
 .stamp-count { color:#744222; background:#ffebbe; padding:6px 13px; border-radius:16px; font-size:.92rem; font-weight:650; }
 .cook-journal p { font-size:.94rem; color:#66482d; }
 .cook-journal details { border-top:1px dashed #d8ba89; margin:12px 0 0; }
@@ -47,7 +47,7 @@
   .goal-result { width:66px; text-align:center; overflow-wrap:normal; font-size:.8rem; }
 }
 
-.room-hint,.future-room small { display:block; margin-top:5px; }
+.future-room small { display:block; margin-top:5px; }
 .future-room { border-top:1px dashed #d7b887; margin:10px 0 0; }
 .future-room summary { padding:12px 0; }
 .future-room select { width:100%; padding:7px; }

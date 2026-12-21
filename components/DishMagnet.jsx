@@ -50,11 +50,10 @@ export default function DishMagnet({ dish, photo, hidden, onChange }) {
         {!!ingredients?.length && <><h3>Ingredients</h3><ul>{ingredients.map((item, i) => <li key={i}>{item}</li>)}</ul></>}
         {!!steps?.length && <><h3>Steps</h3><ol>{steps.map((step, i) => <li key={i}>{step}</li>)}</ol></>}
         {note && <><h3>Cooking notes</h3><p className="dish-note">{note}</p></>}
-        {!ingredients?.length && !steps?.length && !note && <p className="muted">No recipe or cooking notes were saved with this photo.</p>}
         <div className="dish-controls">
           {hidden ? <button disabled={busy} onClick={change}>Restore magnet</button> :
             confirming ? <>
-              <p><strong>Hide this magnet?</strong> This keeps your photo, check-in and rewards. It does not delete personal data. You can restore it from Hidden magnets.</p>
+              <p><strong>Hide this magnet?</strong> Your photo, check-in and rewards stay saved. Restore it under Hidden magnets.</p>
               <div className="row">
                 <button type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
                 <button type="button" disabled={busy} onClick={change}>{busy?'Saving…':'Yes, hide magnet'}</button>

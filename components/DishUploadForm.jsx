@@ -9,16 +9,14 @@ import { goals, levels, milestone } from '../lib/progress.mjs';
 import Mochi from './Mochi';
 import PetViewer from './PetViewer';
 import RoomScene from './RoomScene';
-import { rooms } from '../lib/rooms.mjs';
 import './DishUploadForm.css';
 
-function RoomReveal({ stage, furnishings, buddy }) {
+function RoomReveal({ stage, theme, furnishings, buddy }) {
   return <div className="room-reveal">
     {[stage-1,stage].map(level=><figure key={level}>
       <RoomScene stage={level} {...furnishings} item={buddy.item} asset={buddy.asset}/>
-      <figcaption>{level===stage?'Now':'Before'}</figcaption>
+      <figcaption>{level===stage?(theme ?? 'Now'):'Before'}</figcaption>
     </figure>)}
-    <p>{rooms[stage].feature}</p>
   </div>;
 }
 
@@ -42,9 +40,8 @@ function Celebration({ receipt, preview, name, buddy }) {
       </div>
       <span className="sparkles" aria-hidden="true">✦</span>
     </div>
-    <h2 id={heading}>{expanded ? 'Your room grew!' : 'Nicely cooked!'}</h2>
-    <p>{expanded ? room ? 'Welcome to your ' + room.current.theme + '!' : 'Three different dishes unlocked a bigger home for your pet.' : 'Your dish is on the fridge.'}</p>
-    {expanded && <RoomReveal stage={room?.current.stage ?? 2} furnishings={receipt.furnishings} buddy={buddy}/>}
+    <h2 id={heading}>{expanded ? 'Your room grew!' : 'Saved to fridge!'}</h2>
+    {expanded && <RoomReveal theme={room?.current.theme} stage={room?.current.stage ?? 2} furnishings={receipt.furnishings} buddy={buddy}/>}
     <strong className="reward-points">+5 points</strong>
     <p>{balance == null ? 'Visit your pet to see your balance.' : balance + ' points to spend'}</p>
     {levelUp && <p><strong>Level {level.number} · {level.current.title}</strong></p>}
@@ -176,34 +173,31 @@ export default function DishUploadForm({ buddy, recipe, recovery, canDiscard = f
               picker.current.focus();
             }}>Remove photo</button>}
           </div>
-          <small id={id+'-help'}>Required · JPEG, PNG or WebP · up to 5 MB</small>
+          <small id={id+'-help'}>JPEG, PNG or WebP · 5 MB max</small>
         </>}
       </div>
       {recovery?.possibleCopy && !confirm && <label className="copy-warning">
         <input type="checkbox" required /> This photo matches a saved dish. I’m logging a separate meal.
       </label>}
-      {!recipe && !recovery?.discarding && <>
-        <label>Dish name <small>Required</small>
-          <input name="title" required maxLength={120} placeholder="What did you cook?" />
-        </label>
-        {buddy.tagsEnabled && <details>
-          <summary>Meal and cuisine <small>Optional</small></summary>
+      {!recipe && !recovery?.discarding && <label>Dish name
+        <input name="title" required maxLength={120} placeholder="e.g. Tomato egg stir fry" />
+      </label>}
+      {!recovery?.discarding && <details>
+        <summary>{recipe ? 'Cooking notes' : 'Dish details & notes'} <small>Optional</small></summary>
+        {!recipe && buddy.tagsEnabled && <>
           <label>Meal type<select name="meal">
             <option value="">Choose a meal</option>
             {filters.meals.map(meal=><option key={meal}>{meal}</option>)}
           </select></label>
           <label>Dish cuisine<input name="cuisine" maxLength={60} placeholder="e.g. Thai" /></label>
-          <small>These tags count toward badges and weekly challenges.</small>
-        </details>}
-        <details>
-          <summary>Ingredients and steps <small>Optional</small></summary>
+          <small>Tags count toward challenges.</small>
+        </>}
+        {!recipe && <>
           <label>Ingredients, one per line<textarea name="ingredients" maxLength={5000} /></label>
           <label>Steps, one per line<textarea name="steps" maxLength={5000} /></label>
-        </details>
-      </>}
-      {!recovery?.discarding && <label>Cooking notes <small>Optional</small>
-        <textarea name="note" maxLength={500} rows={2} placeholder="What would you try next time?" />
-      </label>}
+        </>}
+        <label>Cooking notes<textarea name="note" maxLength={500} rows={2} /></label>
+      </details>}
       {error && <p className="upload-error" role="alert">{error} <a href="/?tab=fridge">View fridge</a></p>}
       {checking && <p role="status">Checking photo…</p>}
       {saving && <p role="status">{confirm ? 'Discarding…' : 'Saving your dish…'}</p>}

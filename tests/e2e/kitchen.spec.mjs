@@ -37,7 +37,7 @@ test('filter recipes, save a custom dish, reopen the fridge and buy furniture', 
   await expect(page).toHaveURL(/cuisines=Chinese/);
   const catalog=page.locator('#recipes > details');
   if (!await catalog.locator('article').first().isVisible()) await page.getByText('Browse all recipes').click();
-  await expect(catalog.locator('article')).toHaveCount(2);
+  await expect(catalog.locator('article')).toHaveCount(5);
   await page.getByLabel('Dish name').fill('Sunday soup');
   await page.locator('section.card input[type=file]').first().setInputFiles(photo);
   await page.getByRole('button',{name:'Save to fridge'}).click();
@@ -97,7 +97,8 @@ test('mobile preview, replace, remove, retry and replay without extra points',as
   await expect(form.getByRole('alert')).toContainText('does not match');
   await picker.setInputFiles(photo);
   await expect(preview).toBeVisible();
-  await form.getByText('Ingredients and steps').click();
+  await expect(form.getByLabel('Cooking notes')).toBeHidden();
+  await form.getByText('Dish details & notes').click();
   await form.getByLabel('Ingredients').fill('Cabbage');
   await form.getByLabel('Steps').fill('Steam');
   await form.getByLabel('Cooking notes').fill('Try ginger');
@@ -333,10 +334,9 @@ test('custom tags earn weekly stamps, repeat dishes level up and furniture does 
   for (let i=1;i<=5;i++) {
     const form=await prepare(page,'Brunch');
     if (i===1) {
-      await form.getByText('Meal and cuisine').click();
+      await form.getByText('Dish details & notes').click();
       await form.getByLabel('Meal type').selectOption('Breakfast');
       await form.getByLabel('Dish cuisine').fill('Thai');
-      await form.getByText('Ingredients and steps').click();
       await form.getByLabel('Ingredients, one per line').fill('Ginger');
     }
     await form.getByText('Save to fridge').click();
@@ -348,6 +348,8 @@ test('custom tags earn weekly stamps, repeat dishes level up and furniture does 
   await page.getByText('Return to my pet').click();
   await expect(page.locator('.milestones')).toContainText('1 of 3 different dishes');
   await expect(page.locator('.stamp-count')).toContainText('4 stamps collected');
+  await page.getByText('View challenges').click();
+  await expect(page.locator('.goal-list').first()).toBeVisible();
   await page.getByText('Achievements ·').click();
   await expect(page.locator('.goal-list li').filter({hasText:'Early bird'})).toContainText('Earned');
   await page.getByText('Cooking levels and room upgrades').click();
@@ -463,7 +465,8 @@ test('synced hidden magnets survive sessions, legacy import respects restores an
   await page.getByText('Restore magnet').click();
   await expect(page.getByText('No hidden magnets here.')).toBeVisible();
   await page.getByText('Back to fridge').click();
-  await expect(page.getByText('My magnets',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Dish name')).toBeHidden();
+  await page.getByText('Search magnets',{exact:true}).click();
   await page.getByLabel('Dish name').fill('sOup');
   await page.getByLabel('Cooked on').fill('2026-12-10');
   await page.getByLabel('Cuisine').selectOption('thai');
@@ -471,6 +474,7 @@ test('synced hidden magnets survive sessions, legacy import respects restores an
   await expect(page.getByText('Page 1 of 2 · 13 dishes')).toBeVisible();
   await page.getByText('Older →').click();
   await expect(page.locator('.photo-magnet')).toHaveCount(1);
+  await expect(page.getByLabel('Cuisine')).toBeVisible();
   await expect(page.getByLabel('Cuisine')).toHaveValue('thai');
   expect(await dishCount()).toBe(14);
   await page.goto('/');
@@ -507,6 +511,39 @@ test('recipe search, favorite toggle and pagination work across reloads',async({
   expect(await dishCount()).toBe(0);
 });
 
+test('mobile screens keep secondary details accessible on demand',async({page},info)=>{
+  await page.setViewportSize({width:375,height:812});
+  await login(page);
+  await page.getByRole('button',{name:'Skip tour'}).click();
+  for (const tab of ['pet','cook','fridge','shop']) {
+    await page.goto('/?tab='+tab);
+    await expect(page.locator('.bottom-tabs [aria-current]')).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready);
+    if (tab==='shop') await expect(page.locator('.goods .cottage-sprite').first()).toBeVisible();
+    await page.screenshot({path:info.outputPath(tab+'.png'),animations:'disabled'});
+    if (tab==='cook') {
+      await expect(page.getByLabel('Cooking notes').first()).toBeHidden();
+      await expect(page.getByRole('button',{name:'Save to fridge'})).toBeInViewport();
+      const recipe=page.locator('#recipes > article').first();
+      await expect(recipe.locator('.tags')).toBeHidden();
+      await recipe.getByText('View recipe').click();
+      await expect(recipe.locator('.tags')).toBeVisible();
+    }
+    if (tab==='fridge') {
+      await expect(page.locator('.journal-filter')).toBeHidden();
+      await page.getByText('Search magnets').click();
+      await expect(page.getByLabel('Cooked on')).toBeVisible();
+    }
+    if (tab==='shop') {
+      await page.getByRole('button',{name:/Daisy rug.*5 pts/}).click();
+      const dialog=page.getByRole('dialog');
+      await expect(dialog.locator('.slot-note')).toBeVisible();
+      await dialog.getByText('About this piece').click();
+      await expect(dialog.locator('details p')).toBeVisible();
+    }
+  }
+});
+
 test('all tabs fit phones, tablets and desktop with a long recipe title',async({page})=>{
   await login(page);
   await api.db.admin.query("update recipes set title=repeat('Z',120) where recommended_week is not null");
@@ -514,6 +551,15 @@ test('all tabs fit phones, tablets and desktop with a long recipe title',async({
     await page.goto('/?tab='+tab);
     await expect(page.locator('.bottom-tabs [aria-current]')).toBeVisible();
     if (tab==='cook') await page.getByText('Browse all recipes').click();
+    const fonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const elements = document.querySelectorAll('.brand,h1,h2,h3,button,label,input,select,textarea,p,summary,strong,.bottom-tabs a');
+      return {
+        loaded: [...document.fonts].some(face => face.family.includes('Nunito') && face.status === 'loaded'),
+        exceptions: [...elements].filter(el => !getComputedStyle(el).fontFamily.includes('Nunito')).map(el => el.tagName),
+      };
+    });
+    expect(fonts, tab).toEqual({ loaded: true, exceptions: [] });
     for (const width of [320,390,768,1024,1280]) {
       await page.setViewportSize({width,height:850});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tab+' at '+width).toBe(true);
@@ -828,4 +874,21 @@ test('automatic activity returns home, pauses for naps and can be turned off',as
   await page.getByRole('button',{name:'Wake up'}).click();
   await page.clock.fastForward(35000);
   await expect(scene).not.toHaveAttribute('data-activity',/./);
+});
+
+test('recipe book opens without weekly picks and combines all three filters',async({page})=>{
+  await api.db.admin.query('update recipes set recommended_week=null');
+  await login(page);
+  await page.goto('/?tab=cook');
+  const book=page.locator('#browse');
+  await expect(book.locator('article').first()).toBeVisible();
+  await book.getByRole('combobox',{name:'Cuisine',exact:true}).selectOption('Other');
+  await book.getByRole('combobox',{name:'Meal',exact:true}).selectOption('Lunch');
+  await book.getByRole('combobox',{name:'Preference',exact:true}).selectOption('Everyday');
+  await book.getByRole('button',{name:'Filter recipes'}).click();
+  await expect(book.locator('article')).toHaveCount(1);
+  await expect(book.locator('h3')).toHaveText('Vietnamese rice noodle salad');
+  await book.getByText('View recipe').click();
+  await expect(book.locator('.tags')).toContainText('Vietnamese');
+  await expect(book.locator('.directions li')).toHaveCount(3);
 });

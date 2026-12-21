@@ -130,10 +130,10 @@ function ItemDialog({ shopping, stage, item, shop, signedIn, asset, accessory, c
       <RoomScene stage={stage} variants={{...shop?.variants,[item.id]:finish.id}} item={accessory} owned={{...owned,[item.id]:false}} preview={compare?null:item.id} asset={asset} />
       <div className="piece-details">
         <h2 id="piece-title">{item.name}</h2>
-        <p>{action==='store'?'Owned · In room':action==='place'?'Owned · In storage':'Available finishes'}</p>
-        <p>{item.description}</p>
+        {item.description && <details><summary>About this piece</summary><p>{item.description}</p></details>}
         <p className="slot-note"><b>{slotNames[item.slot]}</b>
-          {previous && !editing && <span>Placing this will put {previous.name} in storage. You can swap back for free.</span>}
+          {action === 'store' ? ' · In room' : action === 'place' ? ' · In storage' : null}
+          {previous && !editing && <span>This will put {previous.name} in storage. Swap back free.</span>}
         </p>
         {item.variants.length > 1 && (!signedIn || shop?.variants) &&
           <fieldset className="finish-picker">
@@ -148,8 +148,7 @@ function ItemDialog({ shopping, stage, item, shop, signedIn, asset, accessory, c
         {!signedIn ? <Link href="/account">Sign in to shop</Link> : !shop ? <p>Shop unavailable. Refresh to try again.</p> :
           action === 'locked' ? <><p>You need {price - shop.points} more points.</p><Link href="/?tab=cook">Cook a dish</Link></> :
             <form action={furnishPet}>
-              <p>{editing ? 'Your piece will stay where it is.' : action === 'buy' ? 'You’ll have ' + (shop.points - price) + ' points left.' :
-                action === 'store' ? 'Keep it in your collection to use again anytime.' : 'You already own this piece. Placing it is free.'}</p>
+              {!editing && action === 'buy' && <p>{shop.points - price} points left after purchase</p>}
               <input type="hidden" name="piece" value={item.id} />
               <input type="hidden" name="operation" value={editing ? 'style' : action} />
               <input type="hidden" name="finish" value={finish.id}/>
@@ -183,18 +182,18 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
         <Link href="/">Back to room</Link>
       </div>
       {list.length===0 && <p className="empty">No pieces here yet. <button className="market-browse" onClick={()=>setCollection(false)}>Browse furniture</button></p>}
+      {list.length > 0 && <p className="market-tip">Tap a piece to preview it.</p>}
       <ul className="goods">{list.map(item => {
         const action = itemState(shop, item.id);
         return <li key={item.id}><button onClick={() => setSelection(item)} aria-haspopup="dialog" disabled={signedIn && !shop}>
           <FurnitureSprite piece={item} variant={shop?.variants?.[item.id]} />
           <strong>{item.name}</strong>
-          <small>{slotNames[item.slot]}</small>
           {action === 'place' || action === 'store'
-            ? <span className="owned-piece">Owned · {action === 'store' ? 'In room' : 'In storage'}</span>
-            : shop ? <><Wallet points={shop.prices[item.id]} /><small>{action === 'buy' ? 'Preview & buy' : (shop.prices[item.id] - shop.points) + ' more pts needed'}</small></> : <small>Preview</small>}
+            ? <span className="owned-piece">{action === 'store' ? 'In room' : 'In storage'}</span>
+            : shop ? <Wallet points={shop.prices[item.id]} /> : null}
         </button></li>;
       })}</ul>
-      <p className="market-help">{signedIn ? 'Earn 5 points per dish. Tap any piece to preview it in your room.' : <Link href="/account">Sign in to earn points and shop for furniture.</Link>}</p>
+      {!signedIn && <p className="market-help"><Link href="/account">Sign in to buy furniture</Link></p>}
     </div> : <div className="room-layout">
       <PetRoom paused={Boolean(selection)} stage={stage} key={companion?.latest} name={name} variants={shop?.variants} owned={owned} onSelect={setSelection} asset={asset} companion={companion}/>
       <aside className="room-journal">
@@ -203,14 +202,13 @@ export default function Cottage({ shop, signedIn, shopping, pet, asset, portrait
           <h1>{name}’s room</h1>
         </div>
         <div className="point-line"><Wallet points={signedIn ? shop?.points : 0}/>{(!signedIn || shop) && <span>{shop?.dishes ?? 0} {shop?.dishes === 1 ? 'dish' : 'dishes'}</span>}</div>
-        <p>Cook a dish to earn <b>5 points</b> for furniture.</p>
         <Link href="/?tab=shop" className="wood-button">Furniture shop</Link>
-        <Link className="cook-button" href={signedIn ? '/?tab=cook' : '/account'}>{signedIn ? 'Add a dish' : 'Sign in to play'}</Link>
+        <Link className="cook-button" href={signedIn ? '/?tab=cook' : '/account'}>{signedIn ? 'Add a dish · +5 pts' : 'Sign in to play'}</Link>
         {signedIn && <>
           {journey ? <Milestones journey={journey} stage={stage} furnishings={{owned,variants:shop?.variants,item:companion?.outfit ?? companion?.equipped,asset}}/> : dishProgress != null && <div className="room-progress">
             <strong>{expanded ? 'Room expanded!' : 'Room expansion'}</strong>
             <progress aria-label="Different dishes for room expansion" value={dishProgress} max={3} />
-            <small>{dishProgress} of 3 different dishes.{!expanded && ' Your own dishes count too!'}</small>
+            <small>{dishProgress} of 3 different dishes</small>
           </div>}
         </>}
       </aside>
